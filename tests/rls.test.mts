@@ -415,6 +415,7 @@ test("you can save and change your own choices, but not hand them over, delete t
     await assertRefused(`DELETE FROM "NotificationSettings"`, [], denied);
     await assertRefused(SAVE_CHOICES, [NOBODY, true, 10, "09:00"], /check constraint/); // 10 minutes isn't a choice
     await assertRefused(SAVE_CHOICES, [NOBODY, true, 15, "08:03"], /check constraint/); // not a 5-minute step
+    await assertRefused(`UPDATE "NotificationSettings" SET "quietStart" = '23:44'`, [], /check constraint/); // quiet hours too
     await assertRefused(
       `UPDATE "NotificationSettings" SET "quietStart" = '07:00', "quietEnd" = '07:00'`,
       [],

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getNotificationChoices, saveNotificationChoices } from "@/app/push-actions";
-import { REMINDER_MINUTES, SUMMARY_TIMES, type NotificationChoices } from "@/lib/notification-choices";
-import { dateTimeFix, input, segment } from "./form-styles";
+import { REMINDER_MINUTES, type NotificationChoices } from "@/lib/notification-choices";
+import { segment } from "./form-styles";
+import { TimeWheelField } from "./time-wheel";
 
 // Settings → Notifications → your choices: the morning summary and task
 // reminders (each on or off), how long before a task, task names on the lock
@@ -18,7 +19,6 @@ export function NotificationChoicesPanel() {
   // The choices as the server last saved them, to go back to if a save fails.
   const saved = useRef<NotificationChoices | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const timeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     let current = true;
@@ -35,7 +35,6 @@ export function NotificationChoicesPanel() {
     return () => {
       current = false;
       clearTimeout(noteTimer.current);
-      clearTimeout(timeTimer.current);
     };
   }, []);
 
@@ -59,15 +58,6 @@ export function NotificationChoicesPanel() {
     showNote("Saved.", false);
   }
 
-  // Typing a time on the computer changes it one digit at a time, so wait
-  // until it's been still for a moment before saving.
-  function changeTime(field: "quietStart" | "quietEnd", value: string) {
-    if (!/^\d{2}:\d{2}$/.test(value)) return; // half-typed or cleared
-    setChoices((now) => (now ? { ...now, [field]: value } : now));
-    clearTimeout(timeTimer.current);
-    timeTimer.current = setTimeout(() => void change({ [field]: value }), 700);
-  }
-
   if (loadError) return <p className="mt-3 text-[0.9rem] text-high">{loadError}</p>;
   if (!choices) return <p className="mt-3 text-[0.9rem] text-muted">Loading your choices…</p>;
 
@@ -84,23 +74,15 @@ export function NotificationChoicesPanel() {
       </Switch>
 
       {choices.morningSummary && (
-        // A list of 5-minute times rather than a time box: the iPhone's time
-        // wheel ignores 5-minute steps, so you could pick 8:03. A list opens
-        // as a wheel on iPhone too, and what you pick is exactly what's saved.
-        <label className="mt-2.5 flex flex-col gap-[5px] text-[0.8rem] font-bold text-muted">
-          Summary time
-          <select
+        // Our own wheel with 5-minute steps (see time-wheel.tsx). It saves
+        // only on ✓ or a tap outside it, never while spinning.
+        <div className="mt-2.5">
+          <TimeWheelField
+            label="Summary time"
             value={choices.summaryTime}
-            onChange={(e) => void change({ summaryTime: e.target.value })}
-            className={`${input} min-h-[46px]`}
-          >
-            {SUMMARY_TIMES.map((time) => (
-              <option key={time} value={time}>
-                {formatClock(time)}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(time) => void change({ summaryTime: time })}
+          />
+        </div>
       )}
 
       <Switch label="Task reminders" checked={choices.reminders} onChange={(on) => void change({ reminders: on })}>
@@ -146,24 +128,8 @@ export function NotificationChoicesPanel() {
 
       {choices.quietHours && (
         <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-          <label className="flex flex-col gap-[5px] text-[0.8rem] font-bold text-muted">
-            From
-            <input
-              type="time"
-              value={choices.quietStart}
-              onChange={(e) => changeTime("quietStart", e.target.value)}
-              className={`${input} ${dateTimeFix}`}
-            />
-          </label>
-          <label className="flex flex-col gap-[5px] text-[0.8rem] font-bold text-muted">
-            Until
-            <input
-              type="time"
-              value={choices.quietEnd}
-              onChange={(e) => changeTime("quietEnd", e.target.value)}
-              className={`${input} ${dateTimeFix}`}
-            />
-          </label>
+          <TimeWheelField label="From" value={choices.quietStart} onChange={(time) => void change({ quietStart: time })} />
+          <TimeWheelField label="Until" value={choices.quietEnd} onChange={(time) => void change({ quietEnd: time })} />
         </div>
       )}
 
@@ -218,12 +184,6 @@ function Switch({
       />
     </label>
   );
-}
-
-// "08:05" → "8:05 AM", "00:00" → "12:00 AM", "13:30" → "1:30 PM".
-function formatClock(time: string): string {
-  const [hours, minutes] = time.split(":").map(Number);
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
 }
 
 // "America/Halifax" → "Halifax"; "America/Argentina/Buenos_Aires" → "Buenos Aires".

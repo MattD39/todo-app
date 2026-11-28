@@ -8,6 +8,8 @@
 //     make it send web requests to any other address; device keys look right.
 //   - src/lib/notification-choices.ts: only valid choices are saved, and
 //     quiet hours (including ones that run past midnight) cover the right times.
+//   - src/lib/clock.ts: the time wheel (hour 1–12, minutes in 5s, AM/PM) turns
+//     into the right saved time and back (12 AM is 00:00, 12 PM is noon).
 // Exits with an error if any check fails.
 
 import path from "node:path";
@@ -22,6 +24,9 @@ const { cleanDevice, isPushAddress } = await jiti.import<typeof import("../src/l
 const { DEFAULT_CHOICES, SUMMARY_TIMES, cleanChanges, isQuietTime, mergeChoices } = await jiti.import<
   typeof import("../src/lib/notification-choices.ts")
 >(path.join(root, "src/lib/notification-choices.ts"));
+const { WHEEL_HOURS, WHEEL_MINUTES, formatClock, fromWheel, toWheel } = await jiti.import<
+  typeof import("../src/lib/clock.ts")
+>(path.join(root, "src/lib/clock.ts"));
 
 let failures = 0;
 function check(name: string, ok: boolean) {
@@ -108,6 +113,39 @@ check("refuses a summary time between steps (08:03)", refusesChange({ summaryTim
 check("refuses impossible summary times (08:60, 24:00, 8:00)", ["08:60", "24:00", "8:00"].every((t) => refusesChange({ summaryTime: t })));
 check("the summary time list is every 5 minutes, 288 times, 00:00 to 23:55", SUMMARY_TIMES.length === 288 && SUMMARY_TIMES[0] === "00:00" && SUMMARY_TIMES[1] === "00:05" && SUMMARY_TIMES[287] === "23:55");
 check("every time in the list is accepted", SUMMARY_TIMES.every((t) => !refusesChange({ summaryTime: t })));
+check("refuses quiet times between steps (23:44, 11:58)", refusesChange({ quietStart: "23:44" }) && refusesChange({ quietEnd: "11:58" }));
+check("accepts quiet times on steps (23:45, 07:00)", !refusesChange({ quietStart: "23:45", quietEnd: "07:00" }));
+
+// 7. The time wheel (hour 1–12, minutes in 5s, AM/PM) and the saved time.
+check("wheel: 12 AM is 00:00", fromWheel({ hour: 12, minute: 0, pm: false }) === "00:00");
+check("wheel: 12 PM is 12:00 (noon)", fromWheel({ hour: 12, minute: 0, pm: true }) === "12:00");
+check("wheel: 8:05 PM is 20:05", fromWheel({ hour: 8, minute: 5, pm: true }) === "20:05");
+check("wheel: 11:55 PM is 23:55", fromWheel({ hour: 11, minute: 55, pm: true }) === "23:55");
+check(
+  "wheel: 00:00, 12:00, 20:05 and 23:45 open on the right hour, minutes and AM/PM",
+  JSON.stringify([toWheel("00:00"), toWheel("12:00"), toWheel("20:05"), toWheel("23:45")]) ===
+    JSON.stringify([
+      { hour: 12, minute: 0, pm: false },
+      { hour: 12, minute: 0, pm: true },
+      { hour: 8, minute: 5, pm: true },
+      { hour: 11, minute: 45, pm: true },
+    ]),
+);
+{
+  // Every one of the 288 wheel positions saves a valid time, and opens again on itself.
+  let allGood = true;
+  const seen = new Set<string>();
+  for (const hour of WHEEL_HOURS)
+    for (const minute of WHEEL_MINUTES)
+      for (const pm of [false, true]) {
+        const time = fromWheel({ hour, minute, pm });
+        const back = toWheel(time);
+        if (refusesChange({ summaryTime: time }) || back.hour !== hour || back.minute !== minute || back.pm !== pm) allGood = false;
+        seen.add(time);
+      }
+  check("wheel: all 288 positions save a valid time and open again on themselves", allGood && seen.size === 288);
+}
+check("wheel: times show as 12-hour clock (00:00 → 12:00 AM, 13:30 → 1:30 PM)", formatClock("00:00") === "12:00 AM" && formatClock("13:30") === "1:30 PM" && formatClock("12:00") === "12:00 PM");
 function refusesMerge(changes: object) {
   try {
     mergeChoices(DEFAULT_CHOICES, changes);

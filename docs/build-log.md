@@ -918,3 +918,27 @@ Short entries, added as each new step is finished and committed.
     to 59 minutes after the chosen time if a check runs late, and changing
     the time after that day's summary has gone out never sends a second
     one that day.
+
+- **Nov 29 — Notifications, part 2c (9b3): our own time wheel.** The long
+  list of 288 times for Summary time was too big, so I asked for a wheel
+  like the iPhone's own time pop-up. The iPhone's built-in time wheel
+  ignores 5-minute steps (it would allow 8:03), so this one is built from
+  scratch: a floating bubble with three columns (hour 1–12, minutes 00, 05
+  … 55, AM/PM), a highlighted band, and **Close** and **✓** buttons. Hour
+  and minutes wrap around (after 55 comes 00). Quiet hours **From** and
+  **Until** use it too; the due-date time wheel is unchanged.
+  - **Decisions (mine):** spinning never saves. **✓**, Enter, or a tap
+    outside the bubble saves; **Close** or Escape puts the time back. A
+    tap outside only closes the bubble; it doesn't also press what was
+    underneath.
+  - **Quiet hours now use 5-minute steps too**, like the summary time: a
+    new database rule plus the app's own check. No rounding was needed,
+    because my quiet times were already on steps (checked first, and the
+    rule changed no data). 16 of 16 privacy tests pass.
+  - **Computer polish:** one mouse-wheel notch moves exactly one item (it
+    used to jump about three), and each column can be dragged with the
+    mouse like a list, showing a closed hand while held. A drag never
+    counts as a tap outside, so it never saves by accident.
+  - **Free checks:** `check:push` grew to 53, including all 288 wheel
+    positions and the tricky ones (12 AM is 00:00, 12 PM is noon). A
+    deliberate "12 o'clock" mistake was caught.

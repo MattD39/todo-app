@@ -34,9 +34,8 @@ export const DEFAULT_CHOICES: NotificationChoices = {
 // Thrown with a message that's safe to show to the user.
 export class ChoicesError extends Error {}
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-// The server checks every 5 minutes, so the summary time is always on a
-// 5-minute step (8:00, 8:05 …, never 8:03).
+// The server checks every 5 minutes, so the summary time and quiet hours are
+// always on a 5-minute step (8:00, 8:05 …, never 8:03), like the time wheel.
 const FIVE_MINUTE_TIME = /^([01]\d|2[0-3]):[0-5][05]$/;
 
 // Every time the summary can be set to: "00:00", "00:05", … "23:55".
@@ -68,13 +67,15 @@ export function cleanChanges(input: unknown): Partial<NotificationChoices> {
         break;
       case "summaryTime":
         if (typeof value !== "string" || !FIVE_MINUTE_TIME.test(value)) {
-          throw new ChoicesError("Pick a summary time from the list.");
+          throw new ChoicesError("Pick a summary time from the wheel.");
         }
         changes.summaryTime = value;
         break;
       case "quietStart":
       case "quietEnd":
-        if (typeof value !== "string" || !TIME.test(value)) throw new ChoicesError("Pick a time for quiet hours.");
+        if (typeof value !== "string" || !FIVE_MINUTE_TIME.test(value)) {
+          throw new ChoicesError("Pick a time for quiet hours from the wheel.");
+        }
         changes[key] = value;
         break;
       default:

@@ -8,6 +8,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { RecentlyDeletedRow, RecentlyDeletedScreen, useRecentlyDeleted, type ConfirmRequest } from "./recently-deleted";
 import { CategoriesRow, CategoriesScreen, useCategories } from "./categories-settings";
 import { NotificationsSection, turnOffNotificationsHere } from "./notifications-settings";
+import { isTimeWheelOpen } from "./time-wheel";
 import { useBackdropClose } from "./use-backdrop-close";
 import { useSwipeToClose } from "./use-swipe-to-close";
 
@@ -93,6 +94,11 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
         onClose={onClose}
         // Escape on Recently deleted or Categories goes back to Settings first.
         onCancel={(e) => {
+          // Escape with a time wheel open only closes the wheel.
+          if (isTimeWheelOpen()) {
+            e.preventDefault();
+            return;
+          }
           if (view !== "settings") {
             e.preventDefault();
             backToSettings();
