@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getNotificationChoices, saveNotificationChoices } from "@/app/push-actions";
-import { REMINDER_MINUTES, type NotificationChoices } from "@/lib/notification-choices";
+import { REMINDER_MINUTES, SUMMARY_TIMES, type NotificationChoices } from "@/lib/notification-choices";
 import { dateTimeFix, input, segment } from "./form-styles";
 
 // Settings → Notifications → your choices: the morning summary and task
@@ -76,12 +76,32 @@ export function NotificationChoicesPanel() {
       <p className="text-[0.85rem] text-muted">These choices apply on all your devices with notifications on.</p>
 
       <Switch
-        label="Morning summary at 9am"
+        label="Daily summary"
         checked={choices.morningSummary}
         onChange={(on) => void change({ morningSummary: on })}
       >
         What&apos;s due today, and anything overdue. Skipped on days with nothing due.
       </Switch>
+
+      {choices.morningSummary && (
+        // A list of 5-minute times rather than a time box: the iPhone's time
+        // wheel ignores 5-minute steps, so you could pick 8:03. A list opens
+        // as a wheel on iPhone too, and what you pick is exactly what's saved.
+        <label className="mt-2.5 flex flex-col gap-[5px] text-[0.8rem] font-bold text-muted">
+          Summary time
+          <select
+            value={choices.summaryTime}
+            onChange={(e) => void change({ summaryTime: e.target.value })}
+            className={`${input} min-h-[46px]`}
+          >
+            {SUMMARY_TIMES.map((time) => (
+              <option key={time} value={time}>
+                {formatClock(time)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <Switch label="Task reminders" checked={choices.reminders} onChange={(on) => void change({ reminders: on })}>
         Before each task that has a time, including shifts from schedule photos.
@@ -120,7 +140,7 @@ export function NotificationChoicesPanel() {
       </Switch>
 
       <Switch label="Quiet hours" checked={choices.quietHours} onChange={(on) => void change({ quietHours: on })}>
-        No notifications between these times, including the 9am summary if it falls inside. Anything skipped
+        No notifications between these times, including the daily summary if it falls inside. Anything skipped
         isn&apos;t sent later.
       </Switch>
 
@@ -198,6 +218,12 @@ function Switch({
       />
     </label>
   );
+}
+
+// "08:05" → "8:05 AM", "00:00" → "12:00 AM", "13:30" → "1:30 PM".
+function formatClock(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
 }
 
 // "America/Halifax" → "Halifax"; "America/Argentina/Buenos_Aires" → "Buenos Aires".

@@ -19,7 +19,7 @@ const jiti = createJiti(import.meta.url, { alias: { "@/": path.join(root, "src")
 const { cleanDevice, isPushAddress } = await jiti.import<typeof import("../src/lib/push-address.ts")>(
   path.join(root, "src/lib/push-address.ts"),
 );
-const { DEFAULT_CHOICES, cleanChanges, isQuietTime, mergeChoices } = await jiti.import<
+const { DEFAULT_CHOICES, SUMMARY_TIMES, cleanChanges, isQuietTime, mergeChoices } = await jiti.import<
   typeof import("../src/lib/notification-choices.ts")
 >(path.join(root, "src/lib/notification-choices.ts"));
 
@@ -75,8 +75,9 @@ check("refuses nothing at all", refuses(null));
 
 // 4. Your choices: the starting values agreed with the user.
 check(
-  "starting choices: summary on, reminders on, 15 min, names hidden, quiet hours off",
+  "starting choices: summary on at 9:00, reminders on, 15 min, names hidden, quiet hours off",
   DEFAULT_CHOICES.morningSummary &&
+    DEFAULT_CHOICES.summaryTime === "09:00" &&
     DEFAULT_CHOICES.reminders &&
     DEFAULT_CHOICES.reminderMinutes === 15 &&
     !DEFAULT_CHOICES.showTaskNames &&
@@ -102,6 +103,11 @@ check("refuses an impossible time (24:00)", refusesChange({ quietStart: "24:00" 
 check("refuses a time missing its leading zero (7:00)", refusesChange({ quietEnd: "7:00" }));
 check("refuses a list instead of changes", refusesChange([{ reminders: false }]));
 check("accepts a valid quiet time", !refusesChange({ quietStart: "23:30" }));
+check("accepts summary times on 5-minute steps (08:00, 08:05, 23:55)", ["08:00", "08:05", "23:55"].every((t) => !refusesChange({ summaryTime: t })));
+check("refuses a summary time between steps (08:03)", refusesChange({ summaryTime: "08:03" }));
+check("refuses impossible summary times (08:60, 24:00, 8:00)", ["08:60", "24:00", "8:00"].every((t) => refusesChange({ summaryTime: t })));
+check("the summary time list is every 5 minutes, 288 times, 00:00 to 23:55", SUMMARY_TIMES.length === 288 && SUMMARY_TIMES[0] === "00:00" && SUMMARY_TIMES[1] === "00:05" && SUMMARY_TIMES[287] === "23:55");
+check("every time in the list is accepted", SUMMARY_TIMES.every((t) => !refusesChange({ summaryTime: t })));
 function refusesMerge(changes: object) {
   try {
     mergeChoices(DEFAULT_CHOICES, changes);

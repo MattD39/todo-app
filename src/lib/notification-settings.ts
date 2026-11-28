@@ -31,11 +31,12 @@ export async function saveChoices(input: unknown): Promise<NotificationChoices> 
     // never change.)
     await tx.$executeRaw`
       INSERT INTO "NotificationSettings"
-        ("userId", "morningSummary", "reminders", "reminderMinutes", "showTaskNames", "quietHours", "quietStart", "quietEnd")
-      VALUES (${user.id}::uuid, ${next.morningSummary}, ${next.reminders}, ${next.reminderMinutes},
+        ("userId", "morningSummary", "summaryTime", "reminders", "reminderMinutes", "showTaskNames", "quietHours", "quietStart", "quietEnd")
+      VALUES (${user.id}::uuid, ${next.morningSummary}, ${next.summaryTime}, ${next.reminders}, ${next.reminderMinutes},
               ${next.showTaskNames}, ${next.quietHours}, ${next.quietStart}, ${next.quietEnd})
       ON CONFLICT ("userId") DO UPDATE SET
         "morningSummary" = EXCLUDED."morningSummary",
+        "summaryTime" = EXCLUDED."summaryTime",
         "reminders" = EXCLUDED."reminders",
         "reminderMinutes" = EXCLUDED."reminderMinutes",
         "showTaskNames" = EXCLUDED."showTaskNames",
@@ -51,6 +52,7 @@ async function readChoices(tx: Db, userId: string): Promise<NotificationChoices>
   if (!row) return { ...DEFAULT_CHOICES };
   return {
     morningSummary: row.morningSummary,
+    summaryTime: row.summaryTime,
     reminders: row.reminders,
     // The database only allows these values; this just keeps the type exact.
     reminderMinutes: REMINDER_MINUTES.includes(row.reminderMinutes as ReminderMinutes)

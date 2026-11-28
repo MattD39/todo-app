@@ -160,6 +160,7 @@ model PushDevice {
 model NotificationSettings {
   userId          String  @id @db.Uuid
   morningSummary  Boolean @default(true)
+  summaryTime     String  @default("09:00")
   reminders       Boolean @default(true)
   reminderMinutes Int     @default(15)
   showTaskNames   Boolean @default(false)

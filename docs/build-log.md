@@ -900,3 +900,21 @@ Short entries, added as each new step is finished and committed.
   Recently deleted already worked. Swiping down from the top bar still
   closes the sheet from anywhere; swiping down in the content only closes
   it when scrolled to the very top, so scrolling never closes it by accident.
+
+- **Nov 28 — Notifications, part 2b (9b2): I choose the summary time.**
+  Instead of always coming at 9am, the daily summary now comes at a time I
+  pick in Settings → Notifications (starting at 9:00 AM), because my
+  schedule might change. "Morning summary at 9am" is now **Daily summary**,
+  with a **Summary time** box underneath while it's on.
+  - **Only 5-minute times:** the server checks every 5 minutes, so the box
+    only offers 8:00, 8:05 and so on. The iPhone's own time wheel ignores
+    5-minute steps (it would allow 8:03), so this first version uses a list
+    of the 288 possible times instead.
+  - **One new column, same locks:** it starts at 9:00 for everyone, so
+    nothing changed until I picked a time. The database itself refuses any
+    time that isn't on a 5-minute step. 16 of 16 privacy tests pass, and
+    `check:push` grew to 44 checks.
+  - **Planned rule for 9c (agreed now):** the summary can still go out up
+    to 59 minutes after the chosen time if a check runs late, and changing
+    the time after that day's summary has gone out never sends a second
+    one that day.

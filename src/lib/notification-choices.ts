@@ -6,7 +6,8 @@
 // to every phone or computer where notifications are on.
 
 export type NotificationChoices = {
-  morningSummary: boolean; // 9am: what's due today, and anything overdue
+  morningSummary: boolean; // the daily summary: what's due today, and anything overdue
+  summaryTime: string; // when it comes: "HH:MM", 24-hour, always on a 5-minute step
   reminders: boolean; // before each task that has a time
   reminderMinutes: ReminderMinutes; // how long before
   showTaskNames: boolean; // show task names on the lock screen (off = "A task is due…")
@@ -21,6 +22,7 @@ export type ReminderMinutes = (typeof REMINDER_MINUTES)[number];
 // What you get before changing anything (chosen with the user, Nov 28).
 export const DEFAULT_CHOICES: NotificationChoices = {
   morningSummary: true,
+  summaryTime: "09:00",
   reminders: true,
   reminderMinutes: 15,
   showTaskNames: false,
@@ -33,6 +35,16 @@ export const DEFAULT_CHOICES: NotificationChoices = {
 export class ChoicesError extends Error {}
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+// The server checks every 5 minutes, so the summary time is always on a
+// 5-minute step (8:00, 8:05 …, never 8:03).
+const FIVE_MINUTE_TIME = /^([01]\d|2[0-3]):[0-5][05]$/;
+
+// Every time the summary can be set to: "00:00", "00:05", … "23:55".
+export const SUMMARY_TIMES: readonly string[] = Array.from({ length: 24 * 12 }, (_, i) => {
+  const hours = String(Math.floor(i / 12)).padStart(2, "0");
+  const minutes = String((i % 12) * 5).padStart(2, "0");
+  return `${hours}:${minutes}`;
+});
 
 // Checks a change from the browser: only known choices, each a valid value.
 // Returns just the choices being changed. Throws ChoicesError otherwise.
@@ -53,6 +65,12 @@ export function cleanChanges(input: unknown): Partial<NotificationChoices> {
           throw new ChoicesError("Reminders can be 5, 15, 30 or 60 minutes before.");
         }
         changes.reminderMinutes = value as ReminderMinutes;
+        break;
+      case "summaryTime":
+        if (typeof value !== "string" || !FIVE_MINUTE_TIME.test(value)) {
+          throw new ChoicesError("Pick a summary time from the list.");
+        }
+        changes.summaryTime = value;
         break;
       case "quietStart":
       case "quietEnd":
