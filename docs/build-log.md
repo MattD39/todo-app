@@ -892,3 +892,11 @@ Short entries, added as each new step is finished and committed.
     to be restarted: it keeps its database connection between reloads, so
     it didn't know the table existed yet. Stopping it also left one piece
     running in the background, which had to be closed by hand.
+
+- **Nov 28 — Settings: the top bar stays put.** On the main Settings screen,
+  the "Settings" title and Close button used to scroll away with everything
+  else, so closing it meant scrolling back up first. Now the top bar stays
+  pinned and only the part below it scrolls, the same as Categories and
+  Recently deleted already worked. Swiping down from the top bar still
+  closes the sheet from anywhere; swiping down in the content only closes
+  it when scrolled to the very top, so scrolling never closes it by accident.

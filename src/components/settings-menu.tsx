@@ -54,14 +54,15 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
   const [view, setView] = useState<"settings" | "bin" | "categories">("settings");
   const [cameBackFrom, setCameBackFrom] = useState<"bin" | "categories" | null>(null);
   const backdropClose = useBackdropClose(onClose);
-  // Swipe down to close (iPhone), on any screen. On Settings the panel
-  // scrolls; on the other two only the part in the middle does.
+  // Swipe down to close (iPhone), on any screen. On every screen the header
+  // stays put and only the part below it scrolls.
   const panelRef = useRef<HTMLDivElement>(null);
+  const settingsScrollRef = useRef<HTMLDivElement>(null);
   const binScrollRef = useRef<HTMLDivElement>(null);
   const categoriesScrollRef = useRef<HTMLDivElement>(null);
   useSwipeToClose(
     panelRef,
-    view === "bin" ? binScrollRef : view === "categories" ? categoriesScrollRef : panelRef,
+    view === "bin" ? binScrollRef : view === "categories" ? categoriesScrollRef : settingsScrollRef,
     onClose,
     view,
   );
@@ -124,57 +125,68 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
             />
           </div>
         ) : (
+          // As tall as its contents (up to 92% of the screen). The header
+          // stays pinned at the top; only the part below it scrolls, so Close
+          // is always in reach.
           <div
             ref={panelRef}
-            className="sheet-in absolute inset-x-0 bottom-0 mx-auto max-h-[92%] w-full max-w-[640px] overflow-y-auto overscroll-contain rounded-t-[18px] bg-bg px-[max(16px,env(safe-area-inset-left,0px))] pt-2.5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] text-ink"
+            className="sheet-in absolute inset-x-0 bottom-0 mx-auto flex max-h-[92%] w-full max-w-[640px] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
           >
-            <div data-sheet-handle className="mx-auto mb-2.5 h-1 w-10 rounded bg-line" aria-hidden />
-            <div data-sheet-handle className="mb-3 flex items-center justify-between gap-2">
-              <h2 id="settings-title" className="font-display text-[1.2rem] font-bold">
-                Settings
-              </h2>
-              <button type="button" onClick={onClose} className="p-1.5 text-muted">
-                Close
-              </button>
+            {/* The header is the handle: swiping down from it closes the sheet. */}
+            <div data-sheet-handle className="flex-none px-[max(16px,env(safe-area-inset-left,0px))] pt-2.5 pb-3">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-line" aria-hidden />
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="settings-title" className="font-display text-[1.2rem] font-bold">
+                  Settings
+                </h2>
+                <button type="button" onClick={onClose} className="p-1.5 text-muted">
+                  Close
+                </button>
+              </div>
             </div>
 
-            <section aria-labelledby="account-heading" className="rounded-[14px] border border-line bg-surface p-4">
-              <h3
-                id="account-heading"
-                className="font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase"
-              >
-                Account
-              </h3>
-              <p className="mt-1.5 text-[0.95rem]">
-                Signed in as <b className="[overflow-wrap:anywhere]">{email}</b>
-              </p>
-              {/* The same sign-out form as before; the button asks "are you sure?"
-                first, and a yes submits it. The server then sends you to /login. */}
-              <form ref={signOutForm} action={signOut}>
-                <SignOutButton onClick={() => setConfirming("this")} />
-              </form>
-              <button
-                type="button"
-                onClick={() => {
-                  setSignOutAllError(null);
-                  setConfirming("all");
-                }}
-                disabled={signingOutAll}
-                className="mt-2.5 w-full rounded-xl border border-line bg-bg p-3 font-bold text-high disabled:opacity-50"
-              >
-                {signingOutAll ? "Signing out everywhere…" : "Sign out of all devices"}
-              </button>
-              {signOutAllError && (
-                <p role="alert" className="mt-2 text-[0.9rem] text-high">
-                  {signOutAllError}
+            <div
+              ref={settingsScrollRef}
+              className="min-h-0 overflow-y-auto overscroll-contain px-[max(16px,env(safe-area-inset-left,0px))] pb-[calc(20px+env(safe-area-inset-bottom,0px))]"
+            >
+              <section aria-labelledby="account-heading" className="rounded-[14px] border border-line bg-surface p-4">
+                <h3
+                  id="account-heading"
+                  className="font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase"
+                >
+                  Account
+                </h3>
+                <p className="mt-1.5 text-[0.95rem]">
+                  Signed in as <b className="[overflow-wrap:anywhere]">{email}</b>
                 </p>
-              )}
-            </section>
+                {/* The same sign-out form as before; the button asks "are you sure?"
+                  first, and a yes submits it. The server then sends you to /login. */}
+                <form ref={signOutForm} action={signOut}>
+                  <SignOutButton onClick={() => setConfirming("this")} />
+                </form>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignOutAllError(null);
+                    setConfirming("all");
+                  }}
+                  disabled={signingOutAll}
+                  className="mt-2.5 w-full rounded-xl border border-line bg-bg p-3 font-bold text-high disabled:opacity-50"
+                >
+                  {signingOutAll ? "Signing out everywhere…" : "Sign out of all devices"}
+                </button>
+                {signOutAllError && (
+                  <p role="alert" className="mt-2 text-[0.9rem] text-high">
+                    {signOutAllError}
+                  </p>
+                )}
+              </section>
 
-            <NotificationsSection />
+              <NotificationsSection />
 
-            <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
-            <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />
+              <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
+              <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />
+            </div>
           </div>
         )}
       </dialog>
