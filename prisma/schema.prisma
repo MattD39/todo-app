@@ -168,3 +168,17 @@ model NotificationSettings {
   quietStart      String  @default("22:00")
   quietEnd        String  @default("07:00")
 }
+
+// What's already been sent (Phase 9, 9d), so nothing is ever sent twice: one
+// row per notification, with its label from src/lib/notify-rules.ts (e.g.
+// "summary:2026-12-01" or "reminder:<task id>:2026-12-01T14:00"). No task
+// names. Rows older than 3 days are cleared out; they're only needed to stop
+// doubles.
+model SentNotification {
+  id     String   @id @default(uuid()) @db.Uuid
+  userId String   @db.Uuid
+  key    String
+  sentAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([userId, key])
+}

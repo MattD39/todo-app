@@ -47,7 +47,8 @@ export async function saveChoices(input: unknown): Promise<NotificationChoices> 
   });
 }
 
-async function readChoices(tx: Db, userId: string): Promise<NotificationChoices> {
+// Also used by the server's notification check (src/lib/push-run.ts), inside runAsUser.
+export async function readChoices(tx: Db, userId: string): Promise<NotificationChoices> {
   const row = await tx.notificationSettings.findUnique({ where: { userId } });
   if (!row) return { ...DEFAULT_CHOICES };
   return {

@@ -138,3 +138,18 @@ async function deliver(
 function vapidSubject(): string {
   return process.env.VAPID_SUBJECT || "https://mattd-tasks.vercel.app";
 }
+
+// For the server's notification check (src/lib/push-run.ts): one message to
+// one device. "failed" = a problem that may pass (the push service busy, no
+// connection), so the check can try again later; "gone" = forget the device.
+export type SendResult = "sent" | "gone" | "failed";
+export async function sendToDevice(
+  device: { endpoint: string; p256dh: string; auth: string },
+  message: PushMessage,
+): Promise<SendResult> {
+  try {
+    return await deliver(device, message);
+  } catch {
+    return "failed"; // already logged by deliver(), without any message text
+  }
+}

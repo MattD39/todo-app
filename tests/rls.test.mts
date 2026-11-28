@@ -84,10 +84,11 @@ async function countAll() {
     recentlyDeleted: await count(`SELECT 1 FROM "RecentlyDeleted"`),
     pushDevices: await count(`SELECT 1 FROM "PushDevice"`),
     notificationSettings: await count(`SELECT 1 FROM "NotificationSettings"`),
+    sentNotifications: await count(`SELECT 1 FROM "SentNotification"`),
   };
 }
 
-const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0, pushDevices: 0, notificationSettings: 0 };
+const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0, pushDevices: 0, notificationSettings: 0, sentNotifications: 0 };
 
 // The database must refuse this statement (by default: because of the row
 // rules). A savepoint keeps the refusal from spoiling the rest of the transaction.
@@ -421,6 +422,50 @@ test("you can save and change your own choices, but not hand them over, delete t
       [],
       /check constraint/,
     );
+  });
+});
+
+// ─── What's been sent (the server's notification check) ──────────────────────
+
+// The app's own "record as sent" (claim in src/lib/push-run.ts), word for word.
+const CLAIM = `INSERT INTO "SentNotification" ("id", "userId", "key")
+    VALUES (gen_random_uuid(), $1::uuid, $2)
+    ON CONFLICT ("userId", "key") DO NOTHING`;
+
+test("another user's sent labels stay invisible, and you can't add or remove theirs", async () => {
+  await inThrowawayTransaction(async () => {
+    await actAsOwner();
+    await client.query(CLAIM, [OTHER_USER, "summary:2026-12-01"]);
+
+    await actAs(NOBODY);
+    assert.equal(await count(`SELECT 1 FROM "SentNotification"`), 0, "their labels are invisible");
+    const removed = await client.query(`DELETE FROM "SentNotification"`);
+    assert.equal(removed.rowCount, 0, "theirs can't be removed");
+    await assertRefused(CLAIM, [OTHER_USER, "summary:2026-12-02"]);
+
+    await actAsOwner();
+    assert.equal(await count(`SELECT 1 FROM "SentNotification" WHERE "userId" = $1`, [OTHER_USER]), 1, "theirs is untouched");
+  });
+});
+
+test("you can record and remove your own sent labels, once each, but not edit or back-date them", async () => {
+  await inThrowawayTransaction(async () => {
+    await actAs(NOBODY);
+    const first = await client.query(CLAIM, [NOBODY, "reminder:x:2026-12-01T14:00"]);
+    const again = await client.query(CLAIM, [NOBODY, "reminder:x:2026-12-01T14:00"]);
+    assert.equal(first.rowCount, 1, "recorded");
+    assert.equal(again.rowCount, 0, "the same label can't be recorded twice (this is what stops doubles)");
+
+    const denied = /permission denied/;
+    await assertRefused(`UPDATE "SentNotification" SET key = 'other'`, [], denied);
+    await assertRefused(`UPDATE "SentNotification" SET "userId" = $1`, [OTHER_USER], denied);
+    await assertRefused(
+      `INSERT INTO "SentNotification" (id, "userId", key, "sentAt") VALUES (gen_random_uuid(), $1, 'k', now() - interval '9 days')`,
+      [NOBODY],
+      denied,
+    );
+    const removed = await client.query(`DELETE FROM "SentNotification"`);
+    assert.equal(removed.rowCount, 1, "you can remove your own (retry, clear-out)");
   });
 });
 

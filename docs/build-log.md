@@ -969,3 +969,40 @@ Short entries, added as each new step is finished and committed.
     notifications with their exact wording.
   - **Decision (mine):** keep the wording "Today's tasks" and "Reminder",
     and the Today screen's overdue rule.
+
+- **Nov 28 — Notifications, part 4 (9d): really sending.** A secret check
+  page on the server now does the whole job: finds who has notifications
+  on, reads each person's choices, tasks and what's already been sent,
+  asks the 9c rules what's due, then records and sends it to all their
+  devices. Nothing runs by itself yet (the 5-minute timer is the next
+  step); for now it runs when I type `npm run push:run`.
+  - **Locked with a secret key:** without it the page refuses and does
+    nothing. The key lives only in `.env.local` and Vercel, never in the
+    code or a log.
+  - **Privacy:** each person's data is read under the same privacy locks
+    as their own visits. The only look across accounts is "who has
+    notifications on, and their time zone". The page reports counts only,
+    never task names.
+  - **Never twice:** a new table remembers what was sent (a short label
+    with the date, or a task's id and time; no task names). Each
+    notification is written down first, then sent, so even two checks at
+    the same moment send it once. If every device fails for a reason that
+    may pass, the label is removed so a later check retries. Devices Apple
+    says are gone are removed. Labels are cleared after 3 days.
+  - **Decisions (mine):** a missed notification is better than a double;
+    keep labels 3 days; send to all my devices.
+  - **Testing without waiting:** `--dry` shows what would be sent without
+    sending; `--at 9:00` pretends it's another time (computer only, never
+    on the live site). My computer and iPhone share one database, so a
+    check run on the computer reached my phone too: a real reminder, the
+    summary at a pretend 9:00 AM, no doubles, a moved task got a new
+    reminder, and task names appeared only when switched on.
+  - **Checks:** `npm run check:send` (19 checks, free) runs the whole
+    thing with made-up people and a pretend sender, so nothing reaches a
+    real device; breaking the "never twice" safeguard on purpose was
+    caught. Two new privacy tests; 18 of 18 pass.
+  - **Problem:** my computer ran low on memory and the background command
+    running the app was stopped; the app itself kept running, so testing
+    carried on.
+  - **Next:** a live-site test once this is pushed (the key is already in
+    Vercel), then the timer.

@@ -37,10 +37,25 @@ export type Db = Prisma.TransactionClient;
 // The `true` in set_config means "only until this transaction ends", so the
 // connection goes back to normal before anyone else's request reuses it.
 //
-// userId must come from getCurrentUser() (a verified login), never from input.
+// userId must come from getCurrentUser() (a verified login), never from input,
+// or from listPushRecipients() below (the server's own notification check).
 export async function runAsUser<T>(userId: string, work: (tx: Db) => Promise<T>): Promise<T> {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('role', 'app_user', true), set_config('app.user_id', ${userId}, true)`;
     return work(tx);
   });
+}
+
+// For the server's notification check only (src/lib/push-run.ts): who has
+// notifications turned on, and the time zone saved on their account. The one
+// place the app looks across accounts, so it reads nothing else: no tasks, no
+// choices, no device details. Everything after this runs per person through
+// runAsUser, under the same row level security as their own visits.
+// timeZone is null when the account has none saved (or an invalid one is
+// checked by the caller).
+export async function listPushRecipients(): Promise<{ userId: string; timeZone: string | null }[]> {
+  return db.$queryRaw<{ userId: string; timeZone: string | null }[]>`
+    SELECT DISTINCT d."userId"::text AS "userId", u.raw_user_meta_data->>'time_zone' AS "timeZone"
+    FROM "PushDevice" d
+    LEFT JOIN auth.users u ON u.id = d."userId"`;
 }

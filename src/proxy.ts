@@ -8,7 +8,9 @@ import { supabaseConfig } from "@/lib/supabase/config";
 // only because it doesn't use the login cookie: it checks the login pass
 // Claude sends with each request itself (src/lib/mcp/auth.ts).
 // /.well-known holds the public "where to sign in" details for Claude.
-const PUBLIC_PATHS = ["/login", "/api/mcp", "/.well-known"];
+// /api/push/run is the notification check: the timer has no login cookie, so
+// the page checks its own secret key instead (src/app/api/push/run/route.ts).
+const PUBLIC_PATHS = ["/login", "/api/mcp", "/.well-known", "/api/push/run"];
 
 // Runs before every page request. Two jobs:
 // 1. Keep the Supabase login fresh. Login tokens expire after about an hour; this

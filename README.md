@@ -118,8 +118,11 @@ Besides hand-testing every feature, the project has automated checks:
 | `npm run check:added-message`    | After adding a task, the right message: "Added to Upcoming", "Added for Fri, Dec 4", "hidden by your filter"                                                                                | free                                                      |
 | `npm run check:push`             | Notifications only go to the real push services (Apple, Google, Microsoft, Mozilla); only valid choices are saved; quiet hours, even past midnight                                          | free                                                      |
 | `npm run check:notify`           | Notification rules with a pretend clock: summary time and late window, never twice a day, reminders, quiet hours, time zones                                                                | free                                                      |
+| `npm run check:send`             | Sending end to end with made-up people and a pretend sender: every device, never twice (even at the same moment), retries, gone devices                                                     | free                                                      |
 
 The database checks use made-up test users and clean up after themselves.
+
+**Run the notification check by hand:** `npm run push:run` (add `-- --dry` to only show what would be sent, or `-- --at 9:00` to pretend it's another time on your computer).
 
 **Testing tip (notifications on Windows):** if the test notification never appears, check Windows Settings → System → Notifications: notifications must be on for your browser, and Do not disturb off.
 
@@ -135,6 +138,7 @@ DIRECT_URL=...        # direct connection (migrations only)
 ANTHROPIC_API_KEY=...
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=...   # notifications: make both with
 VAPID_PRIVATE_KEY=...              # npx web-push generate-vapid-keys
+CRON_SECRET=...                    # a long random secret for the notification check page
 ```
 
 Then:
