@@ -116,7 +116,7 @@ Besides hand-testing every feature, the project has automated checks:
 | `npm run check:order`            | List order: priority, then due date and time, then oldest added, then A to Z with numbers read as numbers ("Shift 2" before "Shift 10")                                                     | free                                                      |
 | `npm run check:added-time`       | Every task from one Chat reply shares one "added" moment; a restored task keeps its original place                                                                                          | free                                                      |
 | `npm run check:added-message`    | After adding a task, the right message: "Added to Upcoming", "Added for Fri, Dec 4", "hidden by your filter"                                                                                | free                                                      |
-| `npm run check:push`             | Notifications are only ever sent to the real push services (Apple, Google, Microsoft, Mozilla), and device details must look right                                                          | free                                                      |
+| `npm run check:push`             | Notifications only go to the real push services (Apple, Google, Microsoft, Mozilla); only valid choices are saved; quiet hours, even past midnight                                          | free                                                      |
 
 The database checks use made-up test users and clean up after themselves.
 

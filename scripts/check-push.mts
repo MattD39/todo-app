@@ -1,11 +1,13 @@
-// Checks which notification addresses the server accepts (Phase 9).
+// Checks the notification rules that need no database (Phase 9).
 //
 // Run with: npm run check:push
 //
-// Free and quick: no Claude, no database, nothing is sent. Checks the rules in
-// src/lib/push-address.ts: the server only ever sends to the real push services
-// (Apple, Google, Microsoft, Mozilla) over https, so nobody can make it send
-// web requests to any other address; and the device keys must look right.
+// Free and quick: no Claude, no database, nothing is sent. Checks:
+//   - src/lib/push-address.ts: the server only ever sends to the real push
+//     services (Apple, Google, Microsoft, Mozilla) over https, so nobody can
+//     make it send web requests to any other address; device keys look right.
+//   - src/lib/notification-choices.ts: only valid choices are saved, and
+//     quiet hours (including ones that run past midnight) cover the right times.
 // Exits with an error if any check fails.
 
 import path from "node:path";
@@ -17,6 +19,9 @@ const jiti = createJiti(import.meta.url, { alias: { "@/": path.join(root, "src")
 const { cleanDevice, isPushAddress } = await jiti.import<typeof import("../src/lib/push-address.ts")>(
   path.join(root, "src/lib/push-address.ts"),
 );
+const { DEFAULT_CHOICES, cleanChanges, isQuietTime, mergeChoices } = await jiti.import<
+  typeof import("../src/lib/notification-choices.ts")
+>(path.join(root, "src/lib/notification-choices.ts"));
 
 let failures = 0;
 function check(name: string, ok: boolean) {
@@ -67,6 +72,54 @@ check("refuses an empty key", refuses({ ...good, keys: { ...good.keys, auth: "" 
 check("refuses a key with odd characters", refuses({ ...good, keys: { ...good.keys, p256dh: "abc<script>" } }));
 check("refuses an over-long key", refuses({ ...good, keys: { ...good.keys, auth: "a".repeat(101) } }));
 check("refuses nothing at all", refuses(null));
+
+// 4. Your choices: the starting values agreed with the user.
+check(
+  "starting choices: summary on, reminders on, 15 min, names hidden, quiet hours off",
+  DEFAULT_CHOICES.morningSummary &&
+    DEFAULT_CHOICES.reminders &&
+    DEFAULT_CHOICES.reminderMinutes === 15 &&
+    !DEFAULT_CHOICES.showTaskNames &&
+    !DEFAULT_CHOICES.quietHours,
+);
+
+// 5. Only valid changes are accepted.
+function refusesChange(input: unknown) {
+  try {
+    cleanChanges(input);
+    return false;
+  } catch {
+    return true;
+  }
+}
+check("accepts switching the summary off", JSON.stringify(cleanChanges({ morningSummary: false })) === '{"morningSummary":false}');
+check("accepts each reminder time (5, 15, 30, 60)", [5, 15, 30, 60].every((m) => !refusesChange({ reminderMinutes: m })));
+check("refuses another reminder time (10)", refusesChange({ reminderMinutes: 10 }));
+check("refuses a reminder time sent as text", refusesChange({ reminderMinutes: "15" }));
+check("refuses an on/off sent as text", refusesChange({ reminders: "true" }));
+check("refuses an unknown choice (e.g. a different owner)", refusesChange({ userId: "someone-else" }));
+check("refuses an impossible time (24:00)", refusesChange({ quietStart: "24:00" }));
+check("refuses a time missing its leading zero (7:00)", refusesChange({ quietEnd: "7:00" }));
+check("refuses a list instead of changes", refusesChange([{ reminders: false }]));
+check("accepts a valid quiet time", !refusesChange({ quietStart: "23:30" }));
+function refusesMerge(changes: object) {
+  try {
+    mergeChoices(DEFAULT_CHOICES, changes);
+    return false;
+  } catch {
+    return true;
+  }
+}
+check("refuses quiet hours that start and end at the same time", refusesMerge({ quietStart: "07:00" }));
+check("merging keeps the other choices", mergeChoices(DEFAULT_CHOICES, { reminders: false }).reminderMinutes === 15);
+
+// 6. Quiet hours.
+const overnight = { ...DEFAULT_CHOICES, quietHours: true, quietStart: "22:00", quietEnd: "07:00" };
+const daytime = { ...DEFAULT_CHOICES, quietHours: true, quietStart: "13:00", quietEnd: "14:30" };
+check("overnight 22:00–07:00: quiet at 22:00, 23:59, 00:00 and 06:59", ["22:00", "23:59", "00:00", "06:59"].every((t) => isQuietTime(overnight, t)));
+check("overnight 22:00–07:00: not quiet at 07:00, 09:00 or 21:59", ["07:00", "09:00", "21:59"].every((t) => !isQuietTime(overnight, t)));
+check("daytime 13:00–14:30: quiet at 13:00 and 14:29, not 12:59 or 14:30", isQuietTime(daytime, "13:00") && isQuietTime(daytime, "14:29") && !isQuietTime(daytime, "12:59") && !isQuietTime(daytime, "14:30"));
+check("quiet hours switched off: never quiet", !isQuietTime({ ...overnight, quietHours: false }, "23:00"));
 
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");
 if (failures) process.exit(1);

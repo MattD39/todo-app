@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { checkDevice, sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
+import { NotificationChoicesPanel } from "./notification-choices-panel";
 
 // Settings → Notifications: turn notifications on or off for THIS device, and
 // send a test one. Each device (your iPhone, your computer) is turned on
-// separately.
+// separately. Below that, your choices (NotificationChoicesPanel), which
+// belong to your account and apply on every device.
 //
 // iPhone rules this follows:
 //   - notifications only work in the app added to the Home Screen, not in a
@@ -193,6 +195,8 @@ export function NotificationsSection() {
       <div role="status" aria-live="polite">
         {note && <p className={`mt-2 text-[0.9rem] ${note.isError ? "text-high" : "text-muted"}`}>{note.text}</p>}
       </div>
+
+      {state !== "checking" && <NotificationChoicesPanel />}
     </section>
   );
 }

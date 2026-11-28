@@ -862,3 +862,33 @@ Short entries, added as each new step is finished and committed.
   - **Testing tip:** on Windows, the test notification didn't appear at
     first because Chrome's notifications were switched off in Windows
     Settings (System → Notifications). Turning them on fixed it.
+  - **Tested on iPhone:** all six iPhone tests passed in the Home Screen app
+    (the Safari message, Allow, a test banner, the lock screen, tapping it
+    opens the app, Turn off).
+
+- **Nov 28 — Notifications, part 2 (9b): my choices.** Under the Turn on
+  button, Settings → Notifications now has the choices from the plan:
+  **Morning summary at 9am** and **Task reminders** (each on or off), **Remind
+  me 5 / 15 / 30 min / 1 hr before**, **Show task names on the lock screen**,
+  and **Quiet hours** with From and Until times. Each change saves straight
+  away; if a save fails, the switch goes back and says why. The choices
+  belong to my account, so they're the same on my phone and my computer.
+  - **Time zone:** not saved a second time. It's already kept on my account
+    (and updates by itself when I travel), so Settings just shows it:
+    "Times follow your time zone: Halifax".
+  - **New table, same privacy locks:** one row per person, only made once
+    they change something (until then the starting choices apply). Nobody
+    can see, change or take over someone else's choices, and the database
+    itself refuses bad values like "10 minutes" or quiet hours that start
+    and end at the same time. Two new privacy tests use the app's exact save
+    instruction (the lesson from 9a); 16 of 16 pass.
+  - **Free checks:** `npm run check:push` grew to 39 checks, covering which
+    choices are allowed and quiet hours, including ones that run past
+    midnight (10pm–7am is quiet at 6:59 but not at 7:00). Two deliberate
+    mistakes were caught.
+  - **Decision (mine):** quiet hours silence everything, including the 9am
+    summary if it falls inside them. One simple rule is easier to trust.
+  - **Problem:** after the new table was added, the app on my computer had
+    to be restarted: it keeps its database connection between reloads, so
+    it didn't know the table existed yet. Stopping it also left one piece
+    running in the background, which had to be closed by hand.

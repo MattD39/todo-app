@@ -152,3 +152,18 @@ model PushDevice {
 
   @@unique([userId, endpoint])
 }
+
+// Each person's notification choices (Phase 9, 9b): one row per account, made
+// the first time they change something. No row = the starting choices
+// (DEFAULT_CHOICES in src/lib/notification-choices.ts). The time zone isn't
+// here: it's already saved on the account (see src/app/timezone-actions.ts).
+model NotificationSettings {
+  userId          String  @id @db.Uuid
+  morningSummary  Boolean @default(true)
+  reminders       Boolean @default(true)
+  reminderMinutes Int     @default(15)
+  showTaskNames   Boolean @default(false)
+  quietHours      Boolean @default(false)
+  quietStart      String  @default("22:00")
+  quietEnd        String  @default("07:00")
+}

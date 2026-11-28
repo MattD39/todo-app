@@ -83,10 +83,11 @@ async function countAll() {
     claudeUsage: await count(`SELECT 1 FROM "ClaudeUsage"`),
     recentlyDeleted: await count(`SELECT 1 FROM "RecentlyDeleted"`),
     pushDevices: await count(`SELECT 1 FROM "PushDevice"`),
+    notificationSettings: await count(`SELECT 1 FROM "NotificationSettings"`),
   };
 }
 
-const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0, pushDevices: 0 };
+const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0, pushDevices: 0, notificationSettings: 0 };
 
 // The database must refuse this statement (by default: because of the row
 // rules). A savepoint keeps the refusal from spoiling the rest of the transaction.
@@ -364,6 +365,59 @@ test("you can turn your own device on and off, but not edit, back-date or hand o
 
     const removed = await client.query(`DELETE FROM "PushDevice" WHERE id = $1`, [id]);
     assert.equal(removed.rowCount, 1, "Turn off works on your own");
+  });
+});
+
+// ─── Notification choices (Settings → Notifications) ─────────────────────────
+
+// The app's own save (saveChoices in src/lib/notification-settings.ts), word
+// for word, so this proves the app's real statement works under the rules.
+const SAVE_CHOICES = `INSERT INTO "NotificationSettings"
+    ("userId", "morningSummary", "reminders", "reminderMinutes", "showTaskNames", "quietHours", "quietStart", "quietEnd")
+  VALUES ($1::uuid, $2, true, $3, false, false, '22:00', '07:00')
+  ON CONFLICT ("userId") DO UPDATE SET
+    "morningSummary" = EXCLUDED."morningSummary",
+    "reminders" = EXCLUDED."reminders",
+    "reminderMinutes" = EXCLUDED."reminderMinutes",
+    "showTaskNames" = EXCLUDED."showTaskNames",
+    "quietHours" = EXCLUDED."quietHours",
+    "quietStart" = EXCLUDED."quietStart",
+    "quietEnd" = EXCLUDED."quietEnd"`;
+
+test("another user's notification choices stay invisible, and you can't change or take over theirs", async () => {
+  await inThrowawayTransaction(async () => {
+    await actAsOwner();
+    await client.query(SAVE_CHOICES, [OTHER_USER, true, 15]);
+
+    await actAs(NOBODY);
+    assert.equal(await count(`SELECT 1 FROM "NotificationSettings"`), 0, "their choices are invisible");
+    const changed = await client.query(`UPDATE "NotificationSettings" SET "morningSummary" = false`);
+    assert.equal(changed.rowCount, 0, "their choices can't be changed");
+    await assertRefused(SAVE_CHOICES, [OTHER_USER, false, 60]); // saving "as" them
+
+    await actAsOwner();
+    const { rows } = await client.query(`SELECT "morningSummary", "reminderMinutes" FROM "NotificationSettings" WHERE "userId" = $1`, [OTHER_USER]);
+    assert.deepEqual(rows[0], { morningSummary: true, reminderMinutes: 15 }, "theirs is untouched");
+  });
+});
+
+test("you can save and change your own choices, but not hand them over, delete them or save bad values", async () => {
+  await inThrowawayTransaction(async () => {
+    await actAs(NOBODY);
+    await client.query(SAVE_CHOICES, [NOBODY, true, 15]); // first save adds the row
+    await client.query(SAVE_CHOICES, [NOBODY, false, 30]); // a later save changes it
+    const { rows } = await client.query(`SELECT "morningSummary", "reminderMinutes" FROM "NotificationSettings"`);
+    assert.deepEqual(rows, [{ morningSummary: false, reminderMinutes: 30 }], "one row, with the latest choices");
+
+    const denied = /permission denied/;
+    await assertRefused(`UPDATE "NotificationSettings" SET "userId" = $1`, [OTHER_USER], denied);
+    await assertRefused(`DELETE FROM "NotificationSettings"`, [], denied);
+    await assertRefused(SAVE_CHOICES, [NOBODY, true, 10], /check constraint/); // 10 minutes isn't a choice
+    await assertRefused(
+      `UPDATE "NotificationSettings" SET "quietStart" = '07:00', "quietEnd" = '07:00'`,
+      [],
+      /check constraint/,
+    );
   });
 });
 
