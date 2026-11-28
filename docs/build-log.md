@@ -942,3 +942,30 @@ Short entries, added as each new step is finished and committed.
   - **Free checks:** `check:push` grew to 53, including all 288 wheel
     positions and the tricky ones (12 AM is 00:00, 12 PM is noon). A
     deliberate "12 o'clock" mistake was caught.
+
+- **Nov 28 — Notifications, part 3 (9c): the rules.** The "brain" that
+  answers one question: at this exact moment, who should get which
+  notification? Nothing is sent yet (that's the next step); this only
+  decides.
+  - **Daily summary:** at my chosen time, or up to 59 minutes later if a
+    check runs late, and never past midnight. At most one a day: its
+    "already sent" label is just the date, so changing the time after it
+    went out never sends a second one. It lists what's due today and
+    what's overdue (the same "overdue" as the Today screen), and is
+    skipped when both are zero.
+  - **Reminders:** only for unfinished tasks with a date and a time
+    (shifts included), my chosen minutes before; still sent if a check
+    runs late, but never once the task's time has come. Moving a task to a
+    new time gets a new reminder.
+  - **Both:** quiet hours skip everything (nothing is sent later), each
+    kind has its own switch, task names only show if I turned that on,
+    and nobody gets anything until their time zone is saved. Clock-change
+    days keep wall-clock times (8:00 AM stays 8:00 AM).
+  - **A pretend clock to test it:** `npm run check:notify` (59 checks, free)
+    makes up people, tasks and moments and checks every rule, including two
+    time zones, quiet hours past midnight and both clock-change days of
+    2026. Three rules were broken on purpose, one at a time, and each was
+    caught. `npm run check:notify -- --show` prints a pretend day's
+    notifications with their exact wording.
+  - **Decision (mine):** keep the wording "Today's tasks" and "Reminder",
+    and the Today screen's overdue rule.

@@ -117,6 +117,7 @@ Besides hand-testing every feature, the project has automated checks:
 | `npm run check:added-time`       | Every task from one Chat reply shares one "added" moment; a restored task keeps its original place                                                                                          | free                                                      |
 | `npm run check:added-message`    | After adding a task, the right message: "Added to Upcoming", "Added for Fri, Dec 4", "hidden by your filter"                                                                                | free                                                      |
 | `npm run check:push`             | Notifications only go to the real push services (Apple, Google, Microsoft, Mozilla); only valid choices are saved; quiet hours, even past midnight                                          | free                                                      |
+| `npm run check:notify`           | Notification rules with a pretend clock: summary time and late window, never twice a day, reminders, quiet hours, time zones                                                                | free                                                      |
 
 The database checks use made-up test users and clean up after themselves.
 
