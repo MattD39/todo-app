@@ -919,7 +919,7 @@ Short entries, added as each new step is finished and committed.
     the time after that day's summary has gone out never sends a second
     one that day.
 
-- **Nov 29 — Notifications, part 2c (9b3): our own time wheel.** The long
+- **Nov 28 — Notifications, part 2c (9b3): our own time wheel.** The long
   list of 288 times for Summary time was too big, so I asked for a wheel
   like the iPhone's own time pop-up. The iPhone's built-in time wheel
   ignores 5-minute steps (it would allow 8:03), so this one is built from
