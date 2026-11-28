@@ -135,3 +135,20 @@ model ClaudeUsage {
 
   @@index([userId, startedAt])
 }
+
+// One row per device that has turned on notifications (Phase 9): where to
+// deliver them. A push service (Apple's for iPhone, Google's for Chrome,
+// Microsoft's for Edge, Mozilla's for Firefox) hands out the endpoint, a
+// private web address for that one device; p256dh and auth are the device's
+// keys for scrambling the message so only it can read it.
+// No device name, browser or location is kept.
+model PushDevice {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  endpoint  String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([userId, endpoint])
+}

@@ -7,12 +7,13 @@ import { clearSavedChat } from "./chat-store";
 import { ConfirmDialog } from "./confirm-dialog";
 import { RecentlyDeletedRow, RecentlyDeletedScreen, useRecentlyDeleted, type ConfirmRequest } from "./recently-deleted";
 import { CategoriesRow, CategoriesScreen, useCategories } from "./categories-settings";
+import { NotificationsSection, turnOffNotificationsHere } from "./notifications-settings";
 import { useBackdropClose } from "./use-backdrop-close";
 import { useSwipeToClose } from "./use-swipe-to-close";
 
 // The gear button in each screen's header, and the settings sheet it opens.
 // The sheet holds your account (Sign out, Sign out of all devices),
-// Categories and Recently deleted.
+// Notifications, Categories and Recently deleted.
 export function SettingsButton({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -170,6 +171,8 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
               )}
             </section>
 
+            <NotificationsSection />
+
             <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
             <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />
           </div>
@@ -185,7 +188,8 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
           onConfirm={() => {
             setConfirming(null);
             clearSavedChat(); // the next person on this device shouldn't see it
-            signOutForm.current?.requestSubmit();
+            // Nor get your notifications. (Waits at most 3 seconds.)
+            turnOffNotificationsHere().finally(() => signOutForm.current?.requestSubmit());
           }}
           onCancel={() => setConfirming(null)}
         >
@@ -200,6 +204,7 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
             setConfirming(null);
             clearSavedChat(); // as with plain Sign out
             startSignOutAll(async () => {
+              await turnOffNotificationsHere();
               // On success the server sends you to /login, so this only
               // comes back when it failed (and you're still signed in).
               const { error } = await signOutEverywhere();
@@ -209,7 +214,8 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
           onCancel={() => setConfirming(null)}
         >
           This signs you out here and on every other device, like your phone and computer. Other devices may take up to
-          an hour to be signed out. You&apos;ll also need to connect Claude to your tasks again.
+          an hour to be signed out. Notifications stop on all of them. You&apos;ll also need to connect Claude to your tasks
+          again.
         </ConfirmDialog>
       )}
       {binConfirm && (

@@ -1,0 +1,257 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { checkDevice, sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
+
+// Settings → Notifications: turn notifications on or off for THIS device, and
+// send a test one. Each device (your iPhone, your computer) is turned on
+// separately.
+//
+// iPhone rules this follows:
+//   - notifications only work in the app added to the Home Screen, not in a
+//     Safari tab, so Safari gets "add it to your Home Screen first";
+//   - the "Allow notifications?" question may only appear right after a tap,
+//     so it's asked inside the Turn on button's tap, never on its own;
+//   - after "Don't Allow" the app can't ask again; only the iPhone's Settings
+//     app can change it, so we say how.
+
+type State =
+  | "checking"
+  | "add-to-home-screen" // iPhone/iPad, but in Safari rather than the installed app
+  | "unsupported" // this browser can't do notifications at all
+  | "blocked" // you said "Don't Allow" (or turned them off in the device's settings)
+  | "off"
+  | "on";
+
+type Note = { text: string; isError: boolean };
+
+export function NotificationsSection() {
+  const [state, setState] = useState<State>("checking");
+  const [note, setNote] = useState<Note | null>(null);
+  const [busy, startBusy] = useTransition();
+  const [iPhone, setIPhone] = useState(false);
+  // Ready before any tap, so a tap can go straight to the "Allow?" question.
+  const registration = useRef<ServiceWorkerRegistration | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    findState().then(({ state, apple, worker }) => {
+      if (!current) return;
+      registration.current = worker;
+      setIPhone(apple);
+      setState(state);
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  function turnOn() {
+    setNote(null);
+    startBusy(async () => {
+      const worker = registration.current;
+      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      if (!worker || !key) {
+        setNote({ text: "Notifications aren't set up on the server yet.", isError: true });
+        return;
+      }
+      try {
+        // First thing in the tap, as iPhone requires.
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          setState(permission === "denied" ? "blocked" : "off");
+          return;
+        }
+        // Always a fresh address: if someone else used notifications in this
+        // browser before, their old address stops working instead of carrying on.
+        const old = await worker.pushManager.getSubscription();
+        if (old) await old.unsubscribe();
+        const subscription = await worker.pushManager.subscribe({
+          userVisibleOnly: true, // every push shows a notification (required by browsers)
+          applicationServerKey: base64UrlToBytes(key),
+        });
+        const { error } = await turnOnDevice(subscription.toJSON());
+        if (error) {
+          await subscription.unsubscribe().catch(() => {});
+          setNote({ text: error, isError: true });
+          return;
+        }
+        setState("on");
+        setNote({ text: "Notifications are on for this device.", isError: false });
+      } catch (error) {
+        console.error("Turning on notifications failed:", error);
+        setNote({ text: "Couldn't turn on notifications. Try again in a moment.", isError: true });
+      }
+    });
+  }
+
+  function turnOff() {
+    setNote(null);
+    startBusy(async () => {
+      const subscription = await registration.current?.pushManager.getSubscription();
+      if (subscription) {
+        const { error } = await turnOffDevice(subscription.endpoint);
+        if (error) {
+          setNote({ text: error, isError: true });
+          return;
+        }
+        await subscription.unsubscribe().catch(() => {});
+      }
+      setState("off");
+      setNote({ text: "Notifications are off for this device.", isError: false });
+    });
+  }
+
+  function sendTest() {
+    setNote(null);
+    startBusy(async () => {
+      const subscription = await registration.current?.pushManager.getSubscription();
+      if (!subscription) {
+        setState("off");
+        setNote({ text: "Notifications aren't on for this device. Tap Turn on first.", isError: true });
+        return;
+      }
+      const { error } = await sendTestNotification(subscription.endpoint);
+      if (error) {
+        // The server forgot an expired address, so this device shows as off.
+        if (/expired|Tap Turn on/.test(error)) setState("off");
+        setNote({ text: error, isError: true });
+        return;
+      }
+      setNote({ text: "Sent. It should appear in a few seconds.", isError: false });
+    });
+  }
+
+  const buttonStyle = "mt-3 w-full rounded-xl border border-line bg-bg p-3 font-bold disabled:opacity-50";
+
+  return (
+    <section aria-labelledby="notifications-heading" className="mt-3.5 rounded-[14px] border border-line bg-surface p-4">
+      <h3
+        id="notifications-heading"
+        className="font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase"
+      >
+        Notifications
+      </h3>
+
+      {state === "checking" && <p className="mt-1.5 text-[0.95rem] text-muted">Checking this device…</p>}
+
+      {state === "add-to-home-screen" && (
+        <p className="mt-1.5 text-[0.95rem]">
+          On iPhone, notifications only work in the app on your Home Screen. In Safari, tap Share, then{" "}
+          <b>Add to Home Screen</b>, and open the app from there.
+        </p>
+      )}
+
+      {state === "unsupported" && (
+        <p className="mt-1.5 text-[0.95rem]">This browser can&apos;t show notifications.</p>
+      )}
+
+      {state === "blocked" && (
+        <p className="mt-1.5 text-[0.95rem]">
+          Notifications are blocked for this app.{" "}
+          {iPhone ? (
+            <>
+              To allow them, open the iPhone&apos;s <b>Settings</b> app, tap <b>Notifications</b>, then <b>To-Do</b>,
+              and switch on <b>Allow Notifications</b>.
+            </>
+          ) : (
+            <>
+              To allow them, click the icon at the left of the web address, set <b>Notifications</b> to <b>Allow</b>,
+              then reload the page.
+            </>
+          )}
+        </p>
+      )}
+
+      {state === "off" && (
+        <>
+          <p className="mt-1.5 text-[0.95rem]">Off on this device.</p>
+          <button
+            type="button"
+            onClick={turnOn}
+            disabled={busy}
+            className="mt-3 w-full rounded-xl bg-accent p-3 font-bold text-accent-ink disabled:opacity-50"
+          >
+            {busy ? "Turning on…" : "Turn on notifications"}
+          </button>
+        </>
+      )}
+
+      {state === "on" && (
+        <>
+          <p className="mt-1.5 text-[0.95rem]">On for this device.</p>
+          <button type="button" onClick={sendTest} disabled={busy} className={buttonStyle}>
+            Send test notification
+          </button>
+          <button type="button" onClick={turnOff} disabled={busy} className={`${buttonStyle} text-muted`}>
+            Turn off on this device
+          </button>
+        </>
+      )}
+
+      {/* aria-live: screen readers announce the message when it appears. */}
+      <div role="status" aria-live="polite">
+        {note && <p className={`mt-2 text-[0.9rem] ${note.isError ? "text-high" : "text-muted"}`}>{note.text}</p>}
+      </div>
+    </section>
+  );
+}
+
+// Works out what this device can do and whether it's turned on.
+async function findState(): Promise<{ state: State; apple: boolean; worker: ServiceWorkerRegistration | null }> {
+  const apple = isAppleTouchDevice();
+  const installed =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (!canPush) return { state: apple && !installed ? "add-to-home-screen" : "unsupported", apple, worker: null };
+
+  try {
+    // The service worker is normally already installed by ServiceWorkerSetup.
+    const worker =
+      (await navigator.serviceWorker.getRegistration("/")) ??
+      (await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }));
+    if (Notification.permission === "denied") return { state: "blocked", apple, worker };
+    const subscription = await worker.pushManager.getSubscription();
+    if (Notification.permission !== "granted" || !subscription) return { state: "off", apple, worker };
+    // The browser still has an address; check the server still has it too
+    // (e.g. "Sign out of all devices" removes them all).
+    const { saved } = await checkDevice(subscription.endpoint);
+    return { state: saved === false ? "off" : "on", apple, worker };
+  } catch (error) {
+    console.error("Couldn't check notifications:", error);
+    return { state: "unsupported", apple, worker: null };
+  }
+}
+
+// iPhone, iPod, and iPads (which say they're a Mac but have a touch screen).
+function isAppleTouchDevice(): boolean {
+  return (
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  );
+}
+
+// Used when signing out: this device stops getting the account's
+// notifications, so the next person to use it doesn't see them. Gives up
+// after 3 seconds so signing out is never stuck on it.
+export async function turnOffNotificationsHere(): Promise<void> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  const work = (async () => {
+    const worker = await navigator.serviceWorker.getRegistration("/");
+    const subscription = await worker?.pushManager.getSubscription();
+    if (!subscription) return;
+    await turnOffDevice(subscription.endpoint).catch(() => {});
+    await subscription.unsubscribe().catch(() => {});
+  })();
+  await Promise.race([work.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
+}
+
+// The app's public key comes as base64url text; the browser wants raw bytes.
+function base64UrlToBytes(text: string): Uint8Array<ArrayBuffer> {
+  const base64 = (text + "=".repeat((4 - (text.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}

@@ -116,8 +116,11 @@ Besides hand-testing every feature, the project has automated checks:
 | `npm run check:order`            | List order: priority, then due date and time, then oldest added, then A to Z with numbers read as numbers ("Shift 2" before "Shift 10")                                                     | free                                                      |
 | `npm run check:added-time`       | Every task from one Chat reply shares one "added" moment; a restored task keeps its original place                                                                                          | free                                                      |
 | `npm run check:added-message`    | After adding a task, the right message: "Added to Upcoming", "Added for Fri, Dec 4", "hidden by your filter"                                                                                | free                                                      |
+| `npm run check:push`             | Notifications are only ever sent to the real push services (Apple, Google, Microsoft, Mozilla), and device details must look right                                                          | free                                                      |
 
 The database checks use made-up test users and clean up after themselves.
+
+**Testing tip (notifications on Windows):** if the test notification never appears, check Windows Settings → System → Notifications: notifications must be on for your browser, and Do not disturb off.
 
 ## Running it locally
 
@@ -129,6 +132,8 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
 DATABASE_URL=...      # pooled connection (the app)
 DIRECT_URL=...        # direct connection (migrations only)
 ANTHROPIC_API_KEY=...
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=...   # notifications: make both with
+VAPID_PRIVATE_KEY=...              # npx web-push generate-vapid-keys
 ```
 
 Then:

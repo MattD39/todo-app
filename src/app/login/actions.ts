@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { removeAllDevices } from "@/lib/push";
 import { safeNext } from "@/lib/safe-next";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -56,7 +58,17 @@ export async function signOut() {
 // out (up to about an hour), so other devices are locked out by then.
 // If Supabase can't be reached, nothing is signed out — so this says so
 // and leaves you signed in to try again, instead of pretending it worked.
+//
+// It also turns notifications off on every device first, so a lost phone
+// stops showing your tasks on its lock screen.
 export async function signOutEverywhere(): Promise<{ error: string }> {
+  const user = await getCurrentUser();
+  try {
+    await removeAllDevices(user.id);
+  } catch (error) {
+    console.error("Couldn't turn off notifications before signing out everywhere:", (error as Error).message);
+    return { error: "Couldn't sign out your other devices. Check your connection and try again." };
+  }
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signOut({ scope: "global" });
   if (error) {

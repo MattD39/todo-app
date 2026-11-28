@@ -244,7 +244,8 @@ even with its real ID. The README was rewritten for employers.
 - **Security and privacy testing:** database-enforced privacy (row level
   security) with tests that try to break it; OAuth sign-in for an outside AI
   app; tests with fake and forged login passes; keeping personal details out
-  of AI prompts and out of the code.
+  of AI prompts and out of the code; push notifications that can only be
+  sent to the real push services.
 - **AI integration:** connecting Claude to a real app — suggestions,
   streamed answers, a chat that can change data through tools, and an MCP
   server for the Claude apps.
@@ -822,3 +823,42 @@ Short entries, added as each new step is finished and committed.
     ignore list, so it can never be committed by accident.
   - **Decision (mine):** my name stays on the commits. It's a portfolio, so
     employers should see who built it.
+
+- **Nov 28 — Phase 9 plan: push notifications.** Before building, I asked
+  for a plan in small steps and checked how often the server could look for
+  due tasks. Vercel's free plan only runs scheduled jobs once a day (and up
+  to 59 minutes late), so reminders couldn't work there.
+  - **Decision (mine):** Supabase Cron, every 5 minutes. It's free, it's in
+    the database we already use, and reminders arrive within about 5 minutes.
+  - **Decisions (mine):** one reminder time for all tasks (15 minutes before
+    by default); no reminder for tasks with a date but no time (the 9am
+    summary covers them); no summary on days with nothing due; quiet hours
+    off by default; separate on/off switches; task names hidden on the lock
+    screen unless I turn that on.
+
+- **Nov 28 — Notifications, part 1 (9a): turning them on.** Settings has a
+  new Notifications section: **Turn on notifications**, **Send test
+  notification** and **Turn off on this device**. Each device is turned on
+  separately. On iPhone it explains that notifications only work in the
+  Home Screen app, and how to fix it after "Don't Allow". Signing out turns
+  notifications off on that device, so the next person doesn't get mine;
+  **Sign out of all devices** turns them off everywhere (for a lost phone).
+  - **New table, same privacy locks:** one row per device (its private
+    delivery address and keys, nothing else). Each person can only see and
+    remove their own; nobody can edit a row or move it to another account.
+    Two new privacy tests prove it (14 of 14 pass).
+  - **Safety:** the server only ever sends to the real push services
+    (Apple, Google, Microsoft, Mozilla). Otherwise someone could hand it a
+    fake "delivery address" and make it contact any web address. A new free
+    check (`npm run check:push`, 22 checks) proves it, and fails when the
+    rule is loosened on purpose.
+  - **Problem:** Turn on failed with "permission denied". Cause: for safety
+    the database only lets the app fill in five things for a device (the
+    time it was added must come from the database clock), but the shortcut
+    used to save it also filled in the time. Fix: save it with a hand-written
+    instruction that fills in only the five allowed things. The privacy tests
+    missed it because they talk to the database directly, so the fix was
+    checked by running the app's own instruction under its own permissions.
+  - **Testing tip:** on Windows, the test notification didn't appear at
+    first because Chrome's notifications were switched off in Windows
+    Settings (System → Notifications). Turning them on fixed it.

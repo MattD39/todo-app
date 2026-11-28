@@ -1,0 +1,42 @@
+"use server";
+
+import { unstable_rethrow } from "next/navigation";
+import { PushError, isDeviceSaved, removeDevice, saveDevice, sendTestTo } from "@/lib/push";
+
+// What the Notifications part of Settings calls. Each returns an error message
+// that's safe to show, or null when it worked.
+
+export async function turnOnDevice(device: unknown): Promise<{ error: string | null }> {
+  return attempt("turn on notifications", () => saveDevice(device));
+}
+
+export async function turnOffDevice(endpoint: unknown): Promise<{ error: string | null }> {
+  return attempt("turn off notifications", () => removeDevice(endpoint));
+}
+
+export async function sendTestNotification(endpoint: unknown): Promise<{ error: string | null }> {
+  return attempt("send the test notification", () => sendTestTo(endpoint));
+}
+
+// null = couldn't check (e.g. offline), so the screen keeps what it knows.
+export async function checkDevice(endpoint: unknown): Promise<{ saved: boolean | null }> {
+  try {
+    return { saved: await isDeviceSaved(endpoint) };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { saved: null };
+  }
+}
+
+async function attempt(verb: string, work: () => Promise<void>): Promise<{ error: string | null }> {
+  try {
+    await work();
+    return { error: null };
+  } catch (error) {
+    // An expired login "throws" a redirect to /login: let Next.js carry it out.
+    unstable_rethrow(error);
+    if (error instanceof PushError) return { error: error.message };
+    console.error(`Couldn't ${verb}`, error);
+    return { error: `Couldn't ${verb}. Check your connection and try again.` };
+  }
+}

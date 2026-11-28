@@ -82,10 +82,11 @@ async function countAll() {
     categories: await count(`SELECT 1 FROM "Category"`),
     claudeUsage: await count(`SELECT 1 FROM "ClaudeUsage"`),
     recentlyDeleted: await count(`SELECT 1 FROM "RecentlyDeleted"`),
+    pushDevices: await count(`SELECT 1 FROM "PushDevice"`),
   };
 }
 
-const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0 };
+const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0, pushDevices: 0 };
 
 // The database must refuse this statement (by default: because of the row
 // rules). A savepoint keeps the refusal from spoiling the rest of the transaction.
@@ -317,6 +318,52 @@ test("you can bin and remove your own, but not back-date, edit or hand one over"
 
     const removed = await client.query(`DELETE FROM "RecentlyDeleted" WHERE id = $1`, [id]);
     assert.equal(removed.rowCount, 1, "Delete forever works on your own");
+  });
+});
+
+// ─── Notification devices (Settings → Notifications) ─────────────────────────
+
+const ADDRESS = "https://web.push.apple.com/made-up-test-address";
+const ADD_DEVICE = `INSERT INTO "PushDevice" (id, "userId", endpoint, p256dh, auth)
+  VALUES (gen_random_uuid(), $1, $2, 'testkey', 'testauth') RETURNING id`;
+
+test("another user's notification devices stay invisible, and you can't remove, add or send to theirs", async () => {
+  await inThrowawayTransaction(async () => {
+    await actAsOwner();
+    const { rows } = await client.query(ADD_DEVICE, [OTHER_USER, ADDRESS]);
+    const theirs = rows[0].id;
+
+    await actAs(NOBODY);
+    assert.equal(await count(`SELECT 1 FROM "PushDevice"`), 0, "their devices are invisible (so nothing can be sent to them)");
+    const deleted = await client.query(`DELETE FROM "PushDevice" WHERE id = $1`, [theirs]);
+    assert.equal(deleted.rowCount, 0, "their device can't be turned off");
+    await assertRefused(ADD_DEVICE, [OTHER_USER, "https://web.push.apple.com/another"]);
+
+    await actAsOwner();
+    assert.equal(await count(`SELECT 1 FROM "PushDevice" WHERE id = $1`, [theirs]), 1, "theirs is untouched");
+  });
+});
+
+test("you can turn your own device on and off, but not edit, back-date or hand one over", async () => {
+  await inThrowawayTransaction(async () => {
+    await actAs(NOBODY);
+    const { rows } = await client.query(ADD_DEVICE, [NOBODY, ADDRESS]);
+    const id = rows[0].id;
+    const denied = /permission denied/;
+    assert.equal(await count(`SELECT 1 FROM "PushDevice"`), 1, "you see your own");
+
+    await assertRefused(`UPDATE "PushDevice" SET endpoint = $1 WHERE id = $2`, [ADDRESS + "2", id], denied);
+    await assertRefused(`UPDATE "PushDevice" SET "userId" = $1 WHERE id = $2`, [OTHER_USER, id], denied);
+    await assertRefused(
+      `INSERT INTO "PushDevice" (id, "userId", endpoint, p256dh, auth, "createdAt")
+       VALUES (gen_random_uuid(), $1, $2, 'k', 'a', now())`,
+      [NOBODY, ADDRESS + "3"],
+      denied,
+    );
+    await assertRefused(ADD_DEVICE, [NOBODY, "http://not-secure.example/x"], /check constraint/);
+
+    const removed = await client.query(`DELETE FROM "PushDevice" WHERE id = $1`, [id]);
+    assert.equal(removed.rowCount, 1, "Turn off works on your own");
   });
 });
 

@@ -1,11 +1,11 @@
 // The service worker: a small script the phone or browser keeps for this app
-// and runs alongside it. For now it has one job: if you open a page with no
-// internet connection, show the "You're offline" page instead of a browser error.
+// and runs alongside it, even when the app is closed. It has two jobs:
+//   1. If you open a page with no internet connection, show the "You're
+//      offline" page instead of a browser error.
+//   2. Show notifications the server sends (and open the app when you tap one).
 //
 // On purpose it does NOT save copies of your task pages. They'd go out of date
 // and they contain your data, so pages always come fresh from the server.
-//
-// Later (push-notifications phase) this file will also receive notifications.
 
 // Change the version when offline.html changes, so phones fetch the new copy.
 const CACHE = "offline-v1";
@@ -50,6 +50,45 @@ self.addEventListener("fetch", (event) => {
         const cache = await caches.open(CACHE);
         return (await cache.match(OFFLINE_URL)) ?? Response.error();
       }
+    })(),
+  );
+});
+
+// ─── Notifications ───────────────────────────────────────────────────────────
+
+// The server sent a notification. It arrives as { title, body, url }.
+// Every push must show something: iPhone stops delivering to apps that
+// receive pushes without showing them, so a broken one still shows a plain
+// message rather than nothing.
+self.addEventListener("push", (event) => {
+  let message = {};
+  try {
+    message = event.data ? event.data.json() : {};
+  } catch {
+    // Not JSON: fall back to the plain message below.
+  }
+  const title = typeof message.title === "string" && message.title ? message.title : "To-Do";
+  const body = typeof message.body === "string" ? message.body : "";
+  const url = typeof message.url === "string" && message.url.startsWith("/") ? message.url : "/";
+  event.waitUntil(self.registration.showNotification(title, { body, data: { url }, icon: "/icon" }));
+});
+
+// Tapping a notification: go to the app (an open window if there is one,
+// otherwise a new one), on the screen the notification is about.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url ?? "/", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if (new URL(client.url).origin === self.location.origin) {
+          await client.focus();
+          if ("navigate" in client) await client.navigate(url).catch(() => {});
+          return;
+        }
+      }
+      await self.clients.openWindow(url);
     })(),
   );
 });

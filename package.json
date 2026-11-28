@@ -23,7 +23,8 @@
     "check:order": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-order.mts",
     "check:added-message": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-added-message.mts",
     "check:added-time": "node --env-file=.env.local --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-added-time.mts",
-    "check:saved-categories": "node --env-file=.env.local --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-saved-categories.mts"
+    "check:saved-categories": "node --env-file=.env.local --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-saved-categories.mts",
+    "check:push": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-push.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.8.0",
@@ -38,6 +39,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
+    "web-push": "3.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -46,6 +48,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "3.6.4",
     "dotenv": "18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
