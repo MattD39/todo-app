@@ -20,8 +20,8 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 </table>
 
 <p>
-  <img src="docs/screenshots/claude-mcp.png" width="600" alt="claude.ai answering 'What's due this week?' by calling the To-Do app's MCP server: overdue, today and coming-up tasks listed by day"><br>
-  <em>My own Claude (claude.ai) answering "What's due this week?" through the app's MCP server.</em>
+  <img src="docs/screenshots/claude-mcp.png" width="600" alt="claude.ai answering 'What's due on my To-Do list this week?' after calling the To-Do connector (Listed To-Do open tasks): two overdue tasks, one due today, five coming up by day, and three with no due date"><br>
+  <em>My own Claude (claude.ai) answering "What's due on my To-Do list this week?" through the app's MCP server.</em>
 </p>
 
 > **How it was built:** I designed and directed this project with **Claude Code** (Anthropic's AI coding agent). I set the goals, made the product and security decisions, reviewed each step and tested every feature by hand. Claude Code wrote the code to my plans, one small step at a time.

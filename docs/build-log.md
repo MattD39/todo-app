@@ -1148,3 +1148,12 @@ Short entries, added as each new step is finished and committed.
     pretend clock (84 of them, including both 2026 clock-change days); and
     the bug only an iPhone could show (a locked phone refusing to bring
     the app forward), found by testing on the real device.
+
+- **Nov 29 — README: a new Claude connector screenshot.** The old one was
+  cropped so tightly it didn't look like claude.ai, and Claude had mixed
+  up two tasks in it (it put one task's steps on another). The new one
+  keeps claude.ai's top bar and message box, uses a fresh set of made-up
+  tasks with no steps, and asks "What's due on my To-Do list this week?";
+  Claude's answer is correct. The sidebar (my account name and chat
+  titles) was cropped off, and the image was shrunk with its hidden
+  details removed.
