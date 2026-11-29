@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatDay, nowIn } from "@/lib/dates";
 import { listCategories, listOpenTasks, listSavedCategoryNames } from "@/lib/tasks";
 import { getTimeZone } from "@/lib/timezone";
+import { getReminderSetup } from "@/lib/notification-settings";
 import { buildStats, defaultCategory, pickedCategories, setCategoryParams } from "@/lib/views";
 import { readShowParam, whereToShow } from "@/lib/show-task";
 import { TimeZoneSync } from "@/app/timezone-sync";
@@ -70,10 +71,11 @@ export type SearchParams = Promise<Record<string, string | string[] | undefined>
 // across tabs. None on = "All".
 export async function loadScreen(searchParams: SearchParams) {
   const [user, timeZone, params] = await Promise.all([getCurrentUser(), getTimeZone(), searchParams]);
-  const [open, categoryRows, savedCategories] = await Promise.all([
+  const [open, categoryRows, savedCategories, reminderSetup] = await Promise.all([
     listOpenTasks(),
     listCategories(),
     listSavedCategoryNames(),
+    getReminderSetup(),
   ]);
   const categories = categoryRows.map((c) => c.name);
   // Unknown names (e.g. a category whose last task was deleted) are left out.
@@ -81,7 +83,9 @@ export async function loadScreen(searchParams: SearchParams) {
   // categories: the chips; savedCategories: the task sheet's Category list.
   // show: a task to highlight, from a tapped reminder (?show=<id>).
   const show = readShowParam(params.show);
-  return { user, timeZone, now: nowIn(timeZone), open, categories, savedCategories, picked, show };
+  // reminders: for the task editor's "Reminder at 5:30 PM" hint.
+  const reminders = { ...reminderSetup, timeZone };
+  return { user, timeZone, now: nowIn(timeZone), open, categories, savedCategories, picked, show, reminders };
 }
 
 export type ScreenData = Awaited<ReturnType<typeof loadScreen>>;
@@ -103,6 +107,7 @@ function ScreenFrame({ tab, data, children }: { tab: Tab; data: ScreenData; chil
       savedCategories={data.savedCategories}
       defaultCategory={defaultCategory(data.picked)}
       today={data.now.today}
+      reminders={data.reminders}
       screen={tab === "chat" ? null : tab}
       picked={data.picked}
       showAddButton={tab !== "chat"} // it would sit on top of the chat's Send button

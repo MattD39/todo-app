@@ -97,7 +97,10 @@ export function mergeChoices(current: NotificationChoices, changes: Partial<Noti
 // Is this time of day ("HH:MM", in your own time zone) inside quiet hours?
 // Quiet hours include the start minute and end just before the end minute,
 // so 22:00–07:00 is quiet at 22:00 and 06:59, but not at 07:00.
-export function isQuietTime(choices: NotificationChoices, time: string): boolean {
+export function isQuietTime(
+  choices: Pick<NotificationChoices, "quietHours" | "quietStart" | "quietEnd">,
+  time: string,
+): boolean {
   if (!choices.quietHours) return false;
   const { quietStart: start, quietEnd: end } = choices;
   // "HH:MM" strings sort the same way as the times they stand for.

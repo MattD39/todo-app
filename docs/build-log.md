@@ -1083,3 +1083,42 @@ Short entries, added as each new step is finished and committed.
     all three iPhone tests passed afterwards, including the one that
     failed.
   - **Next:** honest "you'll get a reminder" hints.
+
+- **Nov 29 — Notifications, part 7 (9f-2): honest reminder hints.** The
+  old app said "you'll get a reminder" with nothing behind it. Now that
+  reminders are real, the task editor says so, but only when it's true.
+  - **The hint:** a small line under the date and time: "Reminder at
+    5:30 PM", "Reminder at 11:50 PM the day before" for a task just after
+    midnight, or "No reminder: during quiet hours". It changes as I pick a
+    date or time, before saving.
+  - **It shows the real time:** the timer only runs every 5 minutes, so a
+    6:07 PM task with a 15-minute reminder says 5:55 PM, the check that
+    really sends it. If quiet hours end before the task, it shows the
+    first check after them; a task added at the last minute shows the
+    next check.
+  - **No hint at all** when reminders are off, none of my devices has
+    notifications on, the task has no time, is finished, or its time has
+    passed, or when I open a task whose reminder already went out.
+  - **Settings changes show straight away:** turning reminders or a
+    device on or off, or changing the minutes or quiet hours, refreshes
+    the screen behind Settings, so the hint is never out of date.
+  - **Clear button for the time:** a "Clear" button at the right edge of
+    the Time box removes the time but keeps the date, and the hint goes
+    with it. I first asked for it inside the time picker, under the AM/PM
+    wheel, but that picker belongs to the phone (and to Chrome on the
+    computer), and apps can't add buttons to it. Putting it beside the box
+    was the closest option.
+  - **Claude:** it used to say it "can't set reminders". Now it explains
+    that tasks with a date and a time get one automatically if
+    notifications are on (it can't see my settings, so it always says
+    "if"), and never claims it set one. In Chat, "Remind me to call the
+    dentist tomorrow at 3pm" adds that task at 3 PM.
+  - **Decisions (mine):** no nagging hint when reminders can't come; any
+    of my devices counts; Claude only talks about reminders when I ask.
+  - **Checks:** `npm run check:notify` now has 84 checks, including one
+    that compares the hint with the real sending rules in 360 cases.
+    Breaking the hint's quiet-hours rule, and separately its timing, on
+    purpose were both caught. `npm run check:chat-tools` has 4 new
+    reminder checks with real Claude requests (run once; all passed). All
+    10 computer tests and the 7 Clear-button tests passed.
+  - **Next:** the iPhone tests once this is pushed, then the README.

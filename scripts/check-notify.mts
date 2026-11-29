@@ -9,7 +9,7 @@
 // window, never twice a day, skipped when nothing's due), task reminders
 // (timing, late checks, changed times), quiet hours, the on/off switches,
 // task names on the lock screen, time zones and clock-change days, and
-// where tapping a notification takes you.
+// where tapping a notification takes you, and the task editor's reminder hint.
 // Exits with an error if any check fails.
 
 import path from "node:path";
@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 import type { NotificationChoices } from "../src/lib/notification-choices.ts";
 import type { Notification, NotifyPerson, NotifyTask } from "../src/lib/notify-rules.ts";
+import type { HintTask, ReminderSetup } from "../src/lib/reminder-hint.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jiti = createJiti(import.meta.url, { alias: { "@/": path.join(root, "src") + path.sep } });
@@ -28,6 +29,9 @@ const { DEFAULT_CHOICES } = await jiti.import<typeof import("../src/lib/notifica
 );
 const { reminderLink, readShowParam, whereToShow } = await jiti.import<typeof import("../src/lib/show-task.ts")>(
   path.join(root, "src/lib/show-task.ts"),
+);
+const { reminderHint } = await jiti.import<typeof import("../src/lib/reminder-hint.ts")>(
+  path.join(root, "src/lib/reminder-hint.ts"),
 );
 const { formatClock } = await jiti.import<typeof import("../src/lib/clock.ts")>(path.join(root, "src/lib/clock.ts"));
 
@@ -267,6 +271,82 @@ if (process.argv.includes("--show")) {
   const back = whereToShow("upcoming", { dueDate: DAY }, DAY);
   check("on Upcoming but due today: go to Today", back.kind === "go" && back.path === "/", JSON.stringify(back));
   check("finished or deleted since: say so", whereToShow("today", undefined, DAY).kind === "gone");
+}
+
+// ─── 11. The "Reminder at 5:30 PM" hint in the task editor ───────────────────
+
+{
+  const setup = (extra: Partial<ReminderSetup> = {}): ReminderSetup => ({
+    on: true,
+    reminderMinutes: 15,
+    quietHours: false,
+    quietStart: "22:00",
+    quietEnd: "07:00",
+    timeZone: HALIFAX,
+    ...extra,
+  });
+  const moment = (day: string, time: string, seconds = 0) => new Date(localToInstant(day, time, HALIFAX).getTime() + seconds * 1000);
+  const hint = (t: Partial<HintTask>, s: Partial<ReminderSetup> = {}, now = moment(DAY, "12:00")) =>
+    reminderHint({ dueDate: DAY, dueTime: "17:45", done: false, changed: true, ...t }, setup(s), now);
+
+  check('5:45 PM task, 15 min: "Reminder at 5:30 PM"', hint({}) === "Reminder at 5:30 PM", String(hint({})));
+  check('60 min before: "Reminder at 4:45 PM"', hint({}, { reminderMinutes: 60 }) === "Reminder at 4:45 PM", String(hint({}, { reminderMinutes: 60 })));
+  check("a time between checks: the check that really sends it (5:47 → 5:35)", hint({ dueTime: "17:47" }) === "Reminder at 5:35 PM", String(hint({ dueTime: "17:47" })));
+  const early = hint({ dueDate: TOMORROW, dueTime: "00:10" });
+  check('12:10 AM task: "Reminder at 11:55 PM the day before"', early === "Reminder at 11:55 PM the day before", String(early));
+  check("reminders switched off, or no device: no hint", hint({}, { on: false }) === null);
+  check("no time, or no date: no hint", hint({ dueTime: "" }) === null && hint({ dueDate: "", dueTime: "" }) === null);
+  check("a finished task: no hint", hint({ done: true }) === null);
+  check("its time has passed: no hint", hint({ dueTime: "11:00" }) === null);
+  const quiet = { quietHours: true, quietStart: "17:00", quietEnd: "19:00" };
+  check('reminder in quiet hours: "No reminder: during quiet hours"', hint({}, quiet) === "No reminder: during quiet hours", String(hint({}, quiet)));
+  const morning = hint({ dueTime: "07:05" }, { quietHours: true, quietStart: "22:00", quietEnd: "07:00" }, moment(DAY, "01:00"));
+  check("quiet hours end before the task: the first check after them (7:00 AM)", morning === "Reminder at 7:00 AM", String(morning));
+  const lateNew = hint({ dueTime: "12:10" }, {}, moment(DAY, "12:01"));
+  check("added 9 minutes before: the next check sends it (12:05 PM)", lateNew === "Reminder at 12:05 PM", String(lateNew));
+  const lateSame = hint({ dueTime: "12:10", changed: false }, {}, moment(DAY, "12:01"));
+  check("unchanged task whose reminder time has passed: no hint (it's been sent)", lateSame === null, String(lateSame));
+  check("too close for any check: no hint", hint({ dueTime: "12:03" }, {}, moment(DAY, "12:01")) === null);
+
+  // The hint and the real rules must always agree. For many task times,
+  // lead times, quiet hours and "now" moments, run the real rules at every
+  // 5-minute check and see what (and when) they'd send.
+  let disagreements = 0;
+  let firstDisagreement = "";
+  const quietOptions: Partial<ReminderSetup>[] = [{}, { quietHours: true, quietStart: "17:00", quietEnd: "17:40" }, { quietHours: true, quietStart: "23:50", quietEnd: "00:05" }];
+  for (const lead of [5, 15, 30, 60] as const) {
+    for (const quietChoice of quietOptions) {
+      for (const dueTime of ["17:45", "17:47", "17:31", "00:02", "18:00"]) {
+        const dueDate = dueTime < "01:00" ? TOMORROW : DAY;
+        for (const nowTime of ["12:00", "16:50", "17:20", "17:33", "17:44", "23:40"]) {
+          const now = moment(DAY, nowTime, 20);
+          const s = setup({ reminderMinutes: lead, ...quietChoice });
+          const got = reminderHint({ dueDate, dueTime, done: false, changed: true }, s, now);
+          const t = task("Check", { dueDate, dueTime });
+          const choices = { morningSummary: false, reminderMinutes: lead, quietHours: s.quietHours, quietStart: s.quietStart, quietEnd: s.quietEnd };
+          const due = localToInstant(dueDate, dueTime, HALIFAX).getTime();
+          let expected: string | null = null;
+          let quietSkipped = false;
+          for (let mark = Math.ceil(now.getTime() / 300_000) * 300_000; mark < due; mark += 300_000) {
+            const sends = notificationsDue([person({ choices, tasks: [t] })], new Date(mark)).length > 0;
+            if (sends) {
+              const local = new Intl.DateTimeFormat("en-CA", { timeZone: HALIFAX, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(mark));
+              const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: HALIFAX }).format(new Date(mark));
+              expected = `Reminder at ${formatClock(local)}${localDay !== dueDate ? " the day before" : ""}`;
+              break;
+            }
+            if (notificationsDue([person({ choices: { ...choices, quietHours: false }, tasks: [t] })], new Date(mark)).length > 0) quietSkipped = true;
+          }
+          if (!expected && quietSkipped) expected = "No reminder: during quiet hours";
+          if (got !== expected) {
+            disagreements++;
+            firstDisagreement ||= `lead ${lead}, quiet ${JSON.stringify(quietChoice)}, task ${dueDate} ${dueTime}, now ${nowTime}: hint "${got}", rules "${expected}"`;
+          }
+        }
+      }
+    }
+  }
+  check("the hint always matches what the real rules send, and when (360 cases)", disagreements === 0, firstDisagreement);
 }
 
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");

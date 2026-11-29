@@ -7,6 +7,7 @@ import {
   useActionState,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -25,6 +26,7 @@ import { useSwipeToClose } from "./use-swipe-to-close";
 import { useEditMode } from "./edit-mode";
 import { CategoryField } from "./category-field";
 import { showAddedTask } from "./added-glow";
+import { reminderHint, type ReminderSetup } from "@/lib/reminder-hint";
 
 // Everything for adding and editing tasks:
 //   • TaskEditorProvider — wraps a screen; owns "is the editor open, and for which task?"
@@ -53,6 +55,7 @@ export function TaskEditorProvider({
   savedCategories,
   defaultCategory,
   today,
+  reminders,
   screen,
   picked,
   showAddButton = true,
@@ -62,6 +65,7 @@ export function TaskEditorProvider({
   savedCategories: string[]; // the saved list, offered in the Category box
   defaultCategory: string | null; // the filter chip that's on, if any — new tasks start in it
   today: string; // in the user's time zone
+  reminders: ReminderSetup; // for the "Reminder at 5:30 PM" hint under the date and time
   screen: AddScreen | null; // the screen this is on (null: Chat, which has no Add task)
   picked: string[]; // the category chips that are on (none = All)
   showAddButton?: boolean; // the floating "Add task" button (off on the Chat tab, where it would cover Send)
@@ -125,6 +129,7 @@ export function TaskEditorProvider({
             editing={editing}
             savedCategories={savedCategories}
             defaultCategory={defaultCategory}
+            reminders={reminders}
             onClose={close}
             onAdded={onAdded}
           />
@@ -311,12 +316,14 @@ function TaskSheet({
   editing,
   savedCategories,
   defaultCategory,
+  reminders,
   onClose,
   onAdded,
 }: {
   editing: Editing;
   savedCategories: string[];
   defaultCategory: string | null;
+  reminders: ReminderSetup;
   onClose: () => void;
   onAdded: (added: AddedTask) => void;
 }) {
@@ -324,6 +331,20 @@ function TaskSheet({
   const dialogRef = useRef<HTMLDialogElement>(null);
   // Tracked so the time box can be switched off when there's no date.
   const [dueDate, setDueDate] = useState(task?.dueDate ?? (editing.mode === "new" ? (editing.dueDate ?? "") : ""));
+  // Tracked for the reminder hint, which changes as you pick a date or time.
+  const [dueTime, setDueTime] = useState(task?.dueTime ?? "");
+  const timeId = useId();
+  const [openedAt] = useState(() => Date.now()); // "now" for the hint (a sheet is only open for a moment)
+  const reminderLine = reminderHint(
+    {
+      dueDate,
+      dueTime: dueDate ? dueTime : "", // the time box is off (and not saved) without a date
+      done: task?.done ?? false,
+      changed: !task || task.dueDate !== (dueDate || null) || task.dueTime !== (dueTime || null),
+    },
+    reminders,
+    new Date(openedAt),
+  );
 
   const [state, save, saving] = useActionState(
     async (prev: SaveTaskState, formData: FormData) => {
@@ -521,19 +542,42 @@ function TaskSheet({
                 className={`${input} ${dateTimeFix}`}
               />
             </label>
-            <label className={fieldLabel}>
-              Time (optional)
-              <input
-                type="time"
-                name="dueTime"
-                defaultValue={task?.dueTime ?? ""}
-                disabled={!dueDate}
-                onPointerDown={notePress}
-                onClick={openPicker}
-                className={`${input} ${dateTimeFix}`}
-              />
-            </label>
+            {/* Not a <label> around everything like Due date: a tap on Clear inside
+                a label would also open the time picker. The phone's own time wheel
+                can't hold a button, so Clear sits at the right edge of the box. */}
+            <div className={fieldLabel}>
+              <label htmlFor={timeId}>Time (optional)</label>
+              <div className="relative">
+                <input
+                  id={timeId}
+                  type="time"
+                  name="dueTime"
+                  value={dueTime}
+                  onChange={(e) => setDueTime(e.target.value)}
+                  disabled={!dueDate}
+                  onPointerDown={notePress}
+                  onClick={openPicker}
+                  className={`${input} ${dateTimeFix} ${dueDate && dueTime ? "pr-16" : ""}`}
+                />
+                {dueDate && dueTime && (
+                  <button
+                    type="button"
+                    onClick={() => setDueTime("")}
+                    aria-label="Clear the time"
+                    className="absolute inset-y-0 right-0 px-3 text-[0.9rem] font-bold text-accent"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
+          {/* Only when a reminder will really come (see src/lib/reminder-hint.ts). */}
+          {reminderLine && (
+            <p aria-live="polite" className="-mt-1.5 text-[0.8rem] text-muted">
+              {reminderLine}
+            </p>
+          )}
 
           <fieldset className={fieldLabel}>
             <legend className="mb-[5px]">Repeats</legend>

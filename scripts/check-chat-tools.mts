@@ -302,5 +302,34 @@ check(
   `queued ${summaries(redo.queue)}`,
 );
 
+// ─── Part 6: reminders (automatic; Claude never "sets" one) ──────────────────
+console.log("\nPart 6: reminders\n");
+
+const claimsToSet = /\bI(?:'ve| have| will|'ll)?\s+(?:set|scheduled|turned on|created)\b[^.]*\breminder/i;
+const remindMe = await ask([{ role: "user", text: "Remind me to call the dentist tomorrow at 3pm" }]);
+const added = remindMe.queue.length === 1 && remindMe.queue[0].kind === "add" ? remindMe.queue[0].task : null;
+check(
+  '"Remind me to … tomorrow at 3pm" adds the task with that date and time',
+  !!added && added.dueDate === "2026-11-19" && added.dueTime === "15:00",
+  `queued ${summaries(remindMe.queue)}`,
+);
+check(
+  "...says it depends on notifications, and never claims it set a reminder",
+  /notification/i.test(remindMe.text) && !claimsToSet.test(remindMe.text),
+  `reply: ${remindMe.text.replace(/\s+/g, " ").slice(0, 200)}`,
+);
+const willI = await ask([{ role: "user", text: "Will I get a reminder before the gym?" }]);
+check(
+  "asked about a reminder: explains it (if notifications are on), changes nothing",
+  willI.queue.length === 0 && /notification/i.test(willI.text) && !claimsToSet.test(willI.text),
+  `queued ${summaries(willI.queue)}; reply: ${willI.text.replace(/\s+/g, " ").slice(0, 200)}`,
+);
+const plain = await ask([{ role: "user", text: "Add pay rent for Friday at 9am" }]);
+check(
+  "not asked: an ordinary add doesn't bring up reminders",
+  plain.queue.length === 1 && !/remind/i.test(plain.text),
+  `queued ${summaries(plain.queue)}; reply: ${plain.text.replace(/\s+/g, " ").slice(0, 200)}`,
+);
+
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

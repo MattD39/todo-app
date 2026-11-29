@@ -9,6 +9,7 @@ import {
   type NotificationChoices,
   type ReminderMinutes,
 } from "./notification-choices";
+import type { ReminderSetup } from "./reminder-hint";
 
 // Reads and saves the signed-in person's notification choices (Settings →
 // Notifications). Like everything else, runs as that user, so the database
@@ -44,6 +45,19 @@ export async function saveChoices(input: unknown): Promise<NotificationChoices> 
         "quietStart" = EXCLUDED."quietStart",
         "quietEnd" = EXCLUDED."quietEnd"`;
     return next;
+  });
+}
+
+// What the task editor needs for its "Reminder at 5:30 PM" hint
+// (src/lib/reminder-hint.ts): the reminder choices, and whether any of
+// your devices has notifications on (reminders go to all of them).
+export async function getReminderSetup(): Promise<Omit<ReminderSetup, "timeZone">> {
+  const user = await getCurrentUser();
+  return runAsUser(user.id, async (tx) => {
+    const choices = await readChoices(tx, user.id);
+    const devices = await tx.pushDevice.count({ where: { userId: user.id } });
+    const { reminderMinutes, quietHours, quietStart, quietEnd } = choices;
+    return { on: choices.reminders && devices > 0, reminderMinutes, quietHours, quietStart, quietEnd };
   });
 }
 
