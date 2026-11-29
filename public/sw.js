@@ -75,20 +75,29 @@ self.addEventListener("push", (event) => {
 
 // Tapping a notification: go to the app (an open window if there is one,
 // otherwise a new one), on the screen the notification is about.
+//
+// With the app already open, it moves the window to the notification's
+// screen FIRST and brings it to the front SECOND, each on its own. Bringing
+// it to the front can be refused (on a locked iPhone, unlocking takes too
+// long and the phone says no); that used to stop everything, so the app
+// came up by itself but stayed on the screen it was on. If the move itself
+// doesn't work, the page is asked to go there on its own (see
+// src/app/service-worker-setup.tsx).
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL(event.notification.data?.url ?? "/", self.location.origin).href;
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of windows) {
-        if (new URL(client.url).origin === self.location.origin) {
-          await client.focus();
-          if ("navigate" in client) await client.navigate(url).catch(() => {});
-          return;
-        }
+      const client = windows.find((c) => new URL(c.url).origin === self.location.origin);
+      if (!client) {
+        await self.clients.openWindow(url);
+        return;
       }
-      await self.clients.openWindow(url);
+      let moved = false;
+      if ("navigate" in client) moved = !!(await client.navigate(url).catch(() => null));
+      if (!moved) client.postMessage({ type: "open-url", url });
+      await client.focus().catch(() => {});
     })(),
   );
 });
