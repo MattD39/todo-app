@@ -1066,5 +1066,20 @@ Short entries, added as each new step is finished and committed.
     Breaking the screen rule on purpose was caught. `npm run push:run --
     --dry` now also shows the link a notification opens (computer only),
     which made testing easy. All 7 computer tests passed.
-  - **Next:** the iPhone tests once this is pushed, then honest "you'll
-    get a reminder" hints.
+  - **iPhone tests:** tapping with the app closed, with a task moved to
+    tomorrow, and with a task already ticked off all passed. One failed:
+    with the app left open on Upcoming and the phone locked, the app came
+    up but stayed on Upcoming.
+  - **Problem and fix:** with the app already open, tapping a notification
+    asks for two things in order: bring the app to the front, then go to
+    the reminder's link. On a locked iPhone, unlocking with Face ID takes
+    long enough that iOS can refuse the first request, and that refusal
+    stopped the second one. iOS brought the app up anyway, so it looked
+    like it had worked. Now the app goes to the link first and comes to
+    the front second, and one failing can't stop the other. As a backup,
+    if going to the link doesn't work, the open page is told to go there
+    itself (links to this app only). Because the iPhone app always runs
+    the live site, this fix was saved and pushed before it was tested;
+    all three iPhone tests passed afterwards, including the one that
+    failed.
+  - **Next:** honest "you'll get a reminder" hints.
