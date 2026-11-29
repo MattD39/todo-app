@@ -34,7 +34,7 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 
 |                  |                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What it does** | Tasks with due dates and times, priorities, categories, steps and repeats; Today, Upcoming, Calendar and Done views; installs on iPhone as a home-screen app                                |
+| **What it does** | Tasks with due dates and times, priorities, categories, steps and repeats; Today, Upcoming, Calendar and Done views; notifications; installs on iPhone as a home-screen app                 |
 | **AI features**  | Claude suggests steps for a task, answers questions about a task, and chats about your whole list, adding, changing and ticking off tasks when you clearly ask (with Undo)                  |
 | **MCP server**   | Connect your own Claude to your list: 8 tools (read, add, change, tick off, save a category; no delete), standard OAuth sign-in, per-user database isolation                                |
 | **Safety**       | Every user's data is isolated by the database itself (Postgres row-level security); per-user limits on Claude use and on changes; prompt-injection defences; automated checks for all of it |
@@ -97,6 +97,37 @@ There is deliberately **no delete tool**. Change tools are marked as changing da
 - **Chat tab:** talk to Claude about your whole list. It can add, change, clear or tick off tasks, shown as ✓ lines with **Undo**. It only acts on clear requests (a vague "ok?" is not a yes), never re-offers something you undid, keeps replying while you're on another tab, and never deletes.
 - **Per-user limits** (per minute, per day, and a daily spending cap measured from real token usage), with friendly messages for every kind of failure: offline, signed out (sign back in without losing what you typed), Claude busy, and so on.
 
+## Notifications
+
+<p>
+  <img src="docs/images/lock-screen-reminder.png" width="260" alt="iPhone lock screen showing a notification: Reminder from To-Do, A task is due in 15 min. The task name is hidden"><br>
+  <em>A reminder on my iPhone lock screen. Task names stay hidden unless you switch them on.</em>
+</p>
+
+Works in the iPhone home-screen app (iOS 16.4 or later) and in desktop browsers.
+
+- **Daily summary** at a time you choose: what's due today and what's overdue (skipped when there's nothing).
+- **Reminders** 5, 15, 30 or 60 minutes before any task with a time. Tapping one opens the app on that task, highlighted.
+- **Your rules:** quiet hours, a switch for each kind, and task names hidden on the lock screen unless you turn them on.
+- **Honest hints:** the task editor says "Reminder at 5:30 PM" only when one will really come. Claude says "if notifications are on" and never claims it set one.
+
+```
+ Supabase Cron (every 5 min) ──POST + secret key──▶ /api/push/run
+                                                        │ for each person, as that person:
+                                                        │ choices, tasks, "already sent" labels
+                                                        ▼
+                       rules (time zone, quiet hours) ──▶ write the label, then send
+                                                        │ encrypted for each device
+                                                        ▼
+                         Apple / Google / Microsoft / Mozilla push ──▶ your phone and computer
+```
+
+- **The key stays secret.** The check page refuses anyone without it. The timer reads it from Supabase Vault; it's never in the code.
+- **Never twice.** Each notification's label is written before it's sent, so even two checks at the same moment send it once.
+- **Private.** Each person's data is read under the same row-level security as their own visits. Only the real push services can be delivery addresses, and a notification's link carries a task's id, never its name.
+
+The full story, including the iPhone-only bug found while testing, is in the [build log](docs/build-log.md).
+
 ## Testing
 
 Besides hand-testing every feature, the project has automated checks:
@@ -107,7 +138,7 @@ Besides hand-testing every feature, the project has automated checks:
 | `npm run check:mcp`              | MCP sign-in refuses missing, fake and forged passes; every tool works; another user's task can't be touched even by id; change limits                                                       | free                                                      |
 | `npm run check:limits`           | Claude usage limits and spending cap, including two requests at the same instant                                                                                                            | free                                                      |
 | `npm run check:errors`           | Each kind of Claude failure gets the right message                                                                                                                                          | free                                                      |
-| `npm run check:chat-tools`       | Real Claude requests: only asked-for fields change, vague replies change nothing, injected instructions in task text are ignored                                                            | fractions of a cent                                       |
+| `npm run check:chat-tools`       | Real Claude requests: only asked-for fields change, vague replies change nothing, injected instructions are ignored, reminders are never claimed as set                                     | fractions of a cent                                       |
 | `npm run check:claude`           | A basic live Claude call and an injection test                                                                                                                                              | fractions of a cent                                       |
 | `npm run check:photos`           | Photo to schedule: only real photos under the size limit, and the shift rules (weekday matches the date, no past days, no duplicates, at most 20); then Claude reads made-up work schedules | free part (`-- --free`), then about half a cent per photo |
 | `npm run check:batch-delete`     | Deleting many tasks at once: each lands in Recently deleted, Undo brings the whole batch back, another user's tasks are never touched                                                       | free                                                      |
@@ -117,7 +148,7 @@ Besides hand-testing every feature, the project has automated checks:
 | `npm run check:added-time`       | Every task from one Chat reply shares one "added" moment; a restored task keeps its original place                                                                                          | free                                                      |
 | `npm run check:added-message`    | After adding a task, the right message: "Added to Upcoming", "Added for Fri, Dec 4", "hidden by your filter"                                                                                | free                                                      |
 | `npm run check:push`             | Notifications only go to the real push services (Apple, Google, Microsoft, Mozilla); only valid choices are saved; quiet hours, even past midnight                                          | free                                                      |
-| `npm run check:notify`           | Notification rules with a pretend clock: summary time and late window, never twice a day, reminders, quiet hours, time zones                                                                | free                                                      |
+| `npm run check:notify`           | Notification rules with a pretend clock: summary, reminders, never twice, quiet hours, time zones; where a tap leads; the editor's hint matches the real rules                              | free                                                      |
 | `npm run check:send`             | Sending end to end with made-up people and a pretend sender: every device, never twice (even at the same moment), retries, gone devices                                                     | free                                                      |
 | `npm run check:cron`             | The notification timer: the secret key is in Supabase Vault and matches yours, the timer is on, and its last 5 runs with the page's answer                                                  | free                                                      |
 
@@ -154,6 +185,8 @@ npm run dev            # http://localhost:3000
 
 For the MCP server, turn on Supabase's **OAuth 2.1 server** (Authentication → OAuth Server) with the authorization path `/oauth/consent` and dynamic client registration enabled.
 
+For scheduled notifications, the timer migration turns on Supabase's `pg_cron` and `pg_net`. Before deploying your own copy, change the site address in `prisma/migrations/20261128210000_push_check_timer/migration.sql`, then add a Supabase Vault secret named `push_check_secret` with the same value as `CRON_SECRET`. Without the timer, `npm run push:run` runs the check by hand.
+
 ## Project layout
 
 ```
@@ -163,6 +196,9 @@ src/lib/tasks.ts    all task reads and writes (always as the signed-in user)
 src/lib/ai.ts       Claude features: prompts, tools, streaming
 src/lib/mcp/        MCP sign-in checks and tools
 src/lib/usage.ts    per-user limits
+src/lib/push*.ts, notify-rules.ts, reminder-hint.ts
+                    notifications: devices and sending, who gets what when, the editor's hint
+src/app/api/push/run/  the secret check page the timer calls
 prisma/             database schema and migrations (including the row-level security rules)
 scripts/, tests/    the automated checks above
 ```

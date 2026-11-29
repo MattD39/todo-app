@@ -1127,3 +1127,24 @@ Short entries, added as each new step is finished and committed.
     time the hint said; saving after Clear removed the time; and with
     Reminders off, no hint showed.
   - **Next:** the README.
+
+- **Nov 29 — Phase 9 complete: notifications.** In two days, the app went
+  from no notifications to a daily summary and task reminders that arrive
+  by themselves, on my iPhone and my computer.
+  - **What was built, step by step:** turning notifications on for a
+    device (9a); my choices: summary time, reminder lead time, quiet
+    hours, task names on the lock screen (9b); the rules for who gets
+    what, when (9c); a secret check page that sends them and never sends
+    twice (9d); a 5-minute timer in Supabase (9e); and the finishing
+    touches: tapping a reminder shows the task, and the editor only
+    promises a reminder when one will really come (9f).
+  - **README:** a short Notifications section with a diagram of how it
+    works and how it's kept safe, plus notes for anyone running their own
+    copy, and a screenshot of a reminder on my lock screen with the task
+    name hidden (shrunk for the README, with the photo's hidden details
+    removed).
+  - **What I'd point to in an interview:** the "write it down, then
+    send" rule that makes doubles impossible; the free checks with a
+    pretend clock (84 of them, including both 2026 clock-change days); and
+    the bug only an iPhone could show (a locked phone refusing to bring
+    the app forward), found by testing on the real device.
