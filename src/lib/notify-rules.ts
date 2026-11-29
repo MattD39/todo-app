@@ -25,6 +25,7 @@
 
 import { isOverdue, nowIn, type Now } from "./dates";
 import { isQuietTime, type NotificationChoices } from "./notification-choices";
+import { reminderLink } from "./show-task";
 
 export type NotifyTask = {
   id: string;
@@ -48,7 +49,7 @@ export type Notification = {
   kind: "summary" | "reminder";
   title: string;
   body: string;
-  url: string; // the screen it opens when tapped
+  url: string; // what it opens when tapped: Today for the summary, the task itself for a reminder
 };
 
 // A check that runs a little early still counts (e.g. at 1:44:50 for a
@@ -143,7 +144,7 @@ function remindersFor(person: NotifyPerson, timeZone: string, at: Date): Notific
       kind: "reminder",
       title: "Reminder",
       body: person.choices.showTaskNames ? `${shorten(task.title)}, due ${when}.` : `A task is due ${when}.`,
-      url: "/",
+      url: reminderLink(task.id),
     });
   }
   return out;

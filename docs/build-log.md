@@ -1043,3 +1043,28 @@ Short entries, added as each new step is finished and committed.
     resume check already showed the switch works.
   - **Next:** finishing touches: tapping a notification opens the right
     screen, honest "you'll get a reminder" hints, and the README.
+
+- **Nov 29 — Notifications, part 6 (9f-1): tapping a reminder shows the
+  task.** Tapping a reminder used to open the app at the top of Today. Now
+  it opens on the task itself: the screen scrolls to it and it glows soft
+  green, the same glow as after adding a task.
+  - **If it moved:** a task now due tomorrow (moved, or a 12:05 AM task
+    whose reminder came before midnight) is on Upcoming, so the app goes
+    there and makes it glow. If it was finished or deleted since, a short
+    message says "That task is already done or deleted."
+  - **Privacy:** the link inside the notification holds only the task's
+    id, never its name. Anything in the link that isn't a real task id is
+    ignored, and a category filter never hides the task.
+  - **Once only:** the link is taken out of the address bar after it's
+    used, so refreshing doesn't glow it again.
+  - **The daily summary** still opens Today.
+  - **Decisions (mine):** highlight the task instead of opening its edit
+    sheet, since ticking it off is what I'll usually want; and no reminder
+    note in the "Added" message, to keep it short.
+  - **Checks:** `npm run check:notify` now has 70 checks (11 new): where
+    each notification leads, no names in the link, and the screen rules.
+    Breaking the screen rule on purpose was caught. `npm run push:run --
+    --dry` now also shows the link a notification opens (computer only),
+    which made testing easy. All 7 computer tests passed.
+  - **Next:** the iPhone tests once this is pushed, then honest "you'll
+    get a reminder" hints.

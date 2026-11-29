@@ -4,6 +4,7 @@ import { formatDay, nowIn } from "@/lib/dates";
 import { listCategories, listOpenTasks, listSavedCategoryNames } from "@/lib/tasks";
 import { getTimeZone } from "@/lib/timezone";
 import { buildStats, defaultCategory, pickedCategories, setCategoryParams } from "@/lib/views";
+import { readShowParam, whereToShow } from "@/lib/show-task";
 import { TimeZoneSync } from "@/app/timezone-sync";
 import { TaskEditorProvider } from "./task-editor";
 import { CategoryChips } from "./category-chips";
@@ -12,6 +13,7 @@ import { RefreshOnReturn } from "./refresh-on-return";
 import { ChatTabDot } from "./chat-tab-dot";
 import { EditButton, EditModeProvider } from "./edit-mode";
 import { SelectionBar } from "./selection-bar";
+import { ShowTaskFromLink } from "./show-task-from-link";
 
 export { Status } from "./status";
 
@@ -77,7 +79,9 @@ export async function loadScreen(searchParams: SearchParams) {
   // Unknown names (e.g. a category whose last task was deleted) are left out.
   const picked = pickedCategories(params.cat, categories);
   // categories: the chips; savedCategories: the task sheet's Category list.
-  return { user, timeZone, now: nowIn(timeZone), open, categories, savedCategories, picked };
+  // show: a task to highlight, from a tapped reminder (?show=<id>).
+  const show = readShowParam(params.show);
+  return { user, timeZone, now: nowIn(timeZone), open, categories, savedCategories, picked, show };
 }
 
 export type ScreenData = Awaited<ReturnType<typeof loadScreen>>;
@@ -136,6 +140,14 @@ function ScreenFrame({ tab, data, children }: { tab: Tab; data: ScreenData; chil
       </ScreenHeader>
 
       {children}
+
+      {/* Opened from a reminder: highlight the task (or go to its screen). */}
+      {data.show && (tab === "today" || tab === "upcoming") && (
+        <ShowTaskFromLink
+          taskId={data.show}
+          decision={whereToShow(tab, data.open.find((t) => t.id === data.show), data.now.today)}
+        />
+      )}
 
       <TabBar current={tab} picked={data.picked} />
       {/* Covers the tab bar while selecting tasks (edit mode only). */}

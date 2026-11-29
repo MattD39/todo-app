@@ -76,5 +76,6 @@ if (Array.isArray(result.wouldSend)) {
   if (result.wouldSend.length === 0) console.log("  Would send: nothing");
   for (const n of result.wouldSend) {
     console.log(`  Would send to ${n.devices} device(s):  ${n.title}: ${n.body}`);
+    if (n.url) console.log(`      tapping it opens: ${n.url}`);
   }
 }

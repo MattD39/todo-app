@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     ...counts,
     // What a dry run would send (with message text), on the computer only.
     ...(dryRun && onComputer
-      ? { wouldSend: wouldSend.map(({ kind, title, body, devices }) => ({ kind, title, body, devices })) }
+      ? { wouldSend: wouldSend.map(({ kind, title, body, url, devices }) => ({ kind, title, body, url, devices })) }
       : {}),
   });
 }

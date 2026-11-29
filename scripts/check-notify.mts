@@ -8,7 +8,8 @@
 // and checks the answer: the daily summary (your chosen time, the late
 // window, never twice a day, skipped when nothing's due), task reminders
 // (timing, late checks, changed times), quiet hours, the on/off switches,
-// task names on the lock screen, time zones and clock-change days.
+// task names on the lock screen, time zones and clock-change days, and
+// where tapping a notification takes you.
 // Exits with an error if any check fails.
 
 import path from "node:path";
@@ -24,6 +25,9 @@ const { notificationsDue, localToInstant } = await jiti.import<typeof import("..
 );
 const { DEFAULT_CHOICES } = await jiti.import<typeof import("../src/lib/notification-choices.ts")>(
   path.join(root, "src/lib/notification-choices.ts"),
+);
+const { reminderLink, readShowParam, whereToShow } = await jiti.import<typeof import("../src/lib/show-task.ts")>(
+  path.join(root, "src/lib/show-task.ts"),
 );
 const { formatClock } = await jiti.import<typeof import("../src/lib/clock.ts")>(path.join(root, "src/lib/clock.ts"));
 
@@ -241,6 +245,28 @@ if (process.argv.includes("--show")) {
     const reminder = at({ ...changeDay, choices: { ...changeDay.choices, morningSummary: false } }, day, "13:45");
     check(`clock-change day ${day}: the 2:00 PM reminder comes at 1:45 ("in 15 min")`, reminder[0]?.body === "A task is due in 15 min.", reminder[0]?.body);
   }
+}
+
+// ─── 10. Tapping a notification ──────────────────────────────────────────────
+
+{
+  const id = "3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
+  const shift = { ...task("Team shift", { dueTime: "14:00" }), id };
+  const both = at(person({ choices: { summaryTime: "13:45" }, tasks: [shift] }), DAY, "13:45");
+  check("the summary opens Today", both[0]?.url === "/", both[0]?.url);
+  check("a reminder opens Today with that task picked out (its id only)", both[1]?.url === `/?show=${id}`, both[1]?.url);
+  const named = at(person({ choices: { morningSummary: false, showTaskNames: true }, tasks: [shift] }), DAY, "13:45")[0];
+  check("the task name is never in the link, even with names on", !!named && !named.url.includes("Team"), named?.url);
+  check("the id is read back from the link", readShowParam(new URL(reminderLink(id), "https://x").searchParams.get("show") ?? undefined) === id);
+  check("an odd value in the link is ignored", readShowParam("<script>") === null && readShowParam(["a", "b"]) === null && readShowParam(undefined) === null);
+  check("due today, on Today: highlight it there", whereToShow("today", { dueDate: DAY }, DAY).kind === "glow");
+  check("overdue or no date, on Today: highlight it there", whereToShow("today", { dueDate: YESTERDAY }, DAY).kind === "glow" && whereToShow("today", { dueDate: null }, DAY).kind === "glow");
+  const later = whereToShow("today", { dueDate: TOMORROW }, DAY);
+  check("due tomorrow (e.g. a 12:05 AM task): go to Upcoming", later.kind === "go" && later.path === "/upcoming", JSON.stringify(later));
+  check("on Upcoming and due tomorrow: highlight it there", whereToShow("upcoming", { dueDate: TOMORROW }, DAY).kind === "glow");
+  const back = whereToShow("upcoming", { dueDate: DAY }, DAY);
+  check("on Upcoming but due today: go to Today", back.kind === "go" && back.path === "/", JSON.stringify(back));
+  check("finished or deleted since: say so", whereToShow("today", undefined, DAY).kind === "gone");
 }
 
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");
