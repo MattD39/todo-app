@@ -1121,4 +1121,9 @@ Short entries, added as each new step is finished and committed.
     purpose were both caught. `npm run check:chat-tools` has 4 new
     reminder checks with real Claude requests (run once; all passed). All
     10 computer tests and the 7 Clear-button tests passed.
-  - **Next:** the iPhone tests once this is pushed, then the README.
+  - **iPhone tests:** all 6 passed. The hint showed the right time and
+    changed as I turned the time wheel; Clear removed the time without
+    opening the wheel or covering the time; the reminder arrived at the
+    time the hint said; saving after Clear removed the time; and with
+    Reminders off, no hint showed.
+  - **Next:** the README.
