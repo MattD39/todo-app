@@ -1006,3 +1006,40 @@ Short entries, added as each new step is finished and committed.
     carried on.
   - **Next:** a live-site test once this is pushed (the key is already in
     Vercel), then the timer.
+  - **Live-site test (after pushing): passed.** The key was added to
+    Vercel as a "Sensitive" setting (Production only). Run against the
+    live site, a real reminder reached my iPhone and my computer, a second
+    run sent nothing, and simply visiting the page in a browser was
+    refused.
+
+- **Nov 28–29 — Notifications, part 5 (9e): the timer.** Notifications now
+  arrive by themselves. A Supabase Cron job called "push-check" runs every
+  5 minutes and asks the live site's secret check page (from 9d) to do its
+  job, exactly as `npm run push:run -- --live` does by hand.
+  - **Why Supabase Cron:** Vercel's free plan only runs a timer once a day,
+    and not at an exact minute; reminders need a check every few minutes.
+    The database already has a built-in timer, so nothing new to pay for.
+  - **The secret key stays secret:** it's stored in Supabase Vault (the
+    database's locked box for secrets) under the name "push_check_secret",
+    typed into the Supabase dashboard by hand. It is never in the code,
+    the database change, or this log. The timer reads it from the Vault
+    each time it runs and sends it the same way my own command does.
+  - **Two checks at once:** if one check runs slow and the next starts,
+    nothing is sent twice: each notification is written down before it is
+    sent (from 9d), so only one check can claim it.
+  - **New commands:** `npm run check:cron` shows whether the Vault key is
+    there and matches the one on my computer (compared by fingerprint,
+    never printed), whether the timer is on, and its last 5 runs with the
+    page's answer. `npm run cron -- --pause` stops the timer for everyone;
+    `npm run cron -- --resume` starts it again.
+  - **Tested:** the first two runs (4:50 and 4:55 PM) worked and the page
+    answered "OK". A task at 5:45 PM got its reminder at about 5:30 on my
+    iPhone and computer with nothing typed, and no second one at 5:35 or
+    5:40. Pause, resume and status all worked, and the timer was left on.
+    The next morning the "Today's tasks" summary arrived by itself at
+    9:00 AM.
+  - **Skipped on purpose:** the longer pause tests (pausing, waiting
+    through a reminder time, checking nothing came). The quick pause and
+    resume check already showed the switch works.
+  - **Next:** finishing touches: tapping a notification opens the right
+    screen, honest "you'll get a reminder" hints, and the README.

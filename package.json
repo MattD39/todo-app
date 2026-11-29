@@ -27,7 +27,9 @@
     "check:push": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-push.mts",
     "check:notify": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-notify.mts",
     "push:run": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/push-run.mts",
-    "check:send": "node --env-file=.env.local --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-send.mts"
+    "check:send": "node --env-file=.env.local --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-send.mts",
+    "cron": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/cron.mts",
+    "check:cron": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-cron.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.8.0",

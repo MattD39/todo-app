@@ -119,8 +119,11 @@ Besides hand-testing every feature, the project has automated checks:
 | `npm run check:push`             | Notifications only go to the real push services (Apple, Google, Microsoft, Mozilla); only valid choices are saved; quiet hours, even past midnight                                          | free                                                      |
 | `npm run check:notify`           | Notification rules with a pretend clock: summary time and late window, never twice a day, reminders, quiet hours, time zones                                                                | free                                                      |
 | `npm run check:send`             | Sending end to end with made-up people and a pretend sender: every device, never twice (even at the same moment), retries, gone devices                                                     | free                                                      |
+| `npm run check:cron`             | The notification timer: the secret key is in Supabase Vault and matches yours, the timer is on, and its last 5 runs with the page's answer                                                  | free                                                      |
 
 The database checks use made-up test users and clean up after themselves.
+
+**The notification timer:** a Supabase Cron job runs the check every 5 minutes. Pause it with `npm run cron -- --pause`, start it again with `npm run cron -- --resume`, or run `npm run cron` to see whether it's on.
 
 **Run the notification check by hand:** `npm run push:run` (add `-- --dry` to only show what would be sent, or `-- --at 9:00` to pretend it's another time on your computer).
 
