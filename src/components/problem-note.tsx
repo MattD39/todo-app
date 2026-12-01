@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { signInHere } from "@/app/login/actions";
 import type { Problem } from "./api-problem";
+import { PasswordField } from "./password-field";
 import { announceSignedIn, useSignInCount } from "./signed-in";
 import { useBackdropClose } from "./use-backdrop-close";
 
@@ -124,10 +125,13 @@ function SignInDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn
           Email
           <input name="email" type="email" autoComplete="email" inputMode="email" required className={box} />
         </label>
-        <label className="flex flex-col gap-1.5 text-[0.8rem] font-bold text-muted">
-          Password
-          <input name="password" type="password" autoComplete="current-password" required className={box} />
-        </label>
+        <PasswordField
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          labelClassName="flex flex-col gap-1.5 text-[0.8rem] font-bold text-muted"
+          inputClassName={box}
+        />
         {error && (
           <p role="alert" className="text-[0.92rem] text-high">
             {error}

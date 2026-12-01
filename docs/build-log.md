@@ -1185,3 +1185,24 @@ Short entries, added as each new step is finished and committed.
     with a made-up test email: turned away, wrong second password, created
     and signed in, can't create it twice, the new account sees none of my
     tasks, and my own login still works.
+
+- **Dec 2 — Show/hide password eye (1a).** Every password box (Sign in,
+  both boxes on Create account, and the "Sign in again" box) now has an
+  eye at its right edge: tap to see what you typed, tap again to hide it.
+  - **Kept safe for iPhone autofill and "Save password?":** the hints
+    Safari reads ("current password" / "new password") didn't change, and
+    the moment the form is sent the box turns back into a hidden password
+    box, so Safari still sees a normal password being submitted. The eye
+    is a plain button, so tapping it never signs you in by accident, and
+    the cursor stays in the box so you can keep typing.
+  - **Small touches:** a shown password isn't capitalised or autocorrected
+    by the keyboard; screen readers hear "Show password" / "Hide password";
+    Microsoft Edge's own built-in eye is hidden so there aren't two.
+  - **Tested:** 11 computer tests passed (show/hide, typing on after
+    tapping, long passwords don't run under the eye, signing in with the
+    password showing, wrong password, both Create account boxes, the
+    "Sign in again" box, dark mode). iPhone tests come after pushing.
+  - **Next:** Lists (a grocery-style list that isn't tasks). Decided up
+    front: Lists replaces the Done tab, and Done moves to a link at the
+    bottom of Today. Lists won't work without signal at first: making the
+    app work offline is a bigger project, noted as a possible later feature.

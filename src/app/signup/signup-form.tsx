@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect } from "react";
+import { PasswordField } from "@/components/password-field";
 import { announceSignedIn } from "@/components/signed-in";
 import { MIN_PASSWORD_LENGTH } from "@/lib/invites";
 import { createAccount, type SignUpState } from "./actions";
@@ -31,28 +32,22 @@ export function SignUpForm() {
           className={inputClass}
         />
       </label>
-      <label className={labelClass}>
-        Password
-        <input
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
-          required
-          className={inputClass}
-        />
-      </label>
-      <label className={labelClass}>
-        Type the password again
-        <input
-          name="confirm"
-          type="password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
-          required
-          className={inputClass}
-        />
-      </label>
+      <PasswordField
+        label="Password"
+        name="password"
+        autoComplete="new-password"
+        minLength={MIN_PASSWORD_LENGTH}
+        labelClassName={labelClass}
+        inputClassName={inputClass}
+      />
+      <PasswordField
+        label="Type the password again"
+        name="confirm"
+        autoComplete="new-password"
+        minLength={MIN_PASSWORD_LENGTH}
+        labelClassName={labelClass}
+        inputClassName={inputClass}
+      />
 
       {state.notInvited && (
         <div role="alert" className="rounded-xl border border-line bg-surface p-3.5 text-[0.92rem]">

@@ -174,3 +174,11 @@ html[data-keyboard="open"] .chat-frame {
 html[data-keyboard="open"] [data-tab-bar] {
   display: none;
 }
+
+/* Microsoft Edge adds its own "show password" eye inside password boxes.
+   Ours (src/components/password-field.tsx) already does that, so hide
+   Edge's to avoid two eyes side by side. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

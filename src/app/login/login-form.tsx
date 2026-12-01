@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import { PasswordField } from "@/components/password-field";
 import { announceSignedIn } from "@/components/signed-in";
 import { signIn, type SignInState } from "./actions";
 
@@ -33,16 +34,13 @@ export function LoginForm() {
           className="rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base font-normal text-ink"
         />
       </label>
-      <label className="flex flex-col gap-1.5 text-[0.8rem] font-bold text-muted">
-        Password
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className="rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base font-normal text-ink"
-        />
-      </label>
+      <PasswordField
+        label="Password"
+        name="password"
+        autoComplete="current-password"
+        labelClassName="flex flex-col gap-1.5 text-[0.8rem] font-bold text-muted"
+        inputClassName="rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base font-normal text-ink"
+      />
 
       {state.error && (
         <p role="alert" className="text-[0.92rem] text-high">
