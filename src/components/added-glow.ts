@@ -16,6 +16,11 @@
 // Rows are marked with data-task-row="<task id>" (see task-list.tsx). For a
 // row you can swipe, the mark is on the part that holds the text, so the glow
 // stays under the red Delete button instead of painting it.
+//
+// Lists use the same glow for an item you just added (showListItem, rows
+// marked data-list-item="<item id>"), without step 2: there the Add box keeps
+// the cursor and the keyboard stays up on purpose, so it doesn't wait for
+// them to go. Scrolling then aims for the space above the keyboard.
 
 const WAIT_FOR_ROW_MS = 1500;
 const WAIT_FOR_KEYBOARD_MS = 1200; // go ahead anyway after this
@@ -25,6 +30,14 @@ const STILL_FOR_MS = 300; // the visible height hasn't changed for this long = k
 let current = 0;
 
 export function showAddedTask(taskId: string, onMissing: () => void) {
+  showRow("data-task-row", taskId, onMissing, true);
+}
+
+export function showListItem(itemId: string, onMissing: () => void = () => {}) {
+  showRow("data-list-item", itemId, onMissing, false);
+}
+
+function showRow(mark: string, id: string, onMissing: () => void, waitForKeyboard: boolean) {
   const run = ++current;
   const started = performance.now();
   let row: HTMLElement | null = null;
@@ -37,7 +50,7 @@ export function showAddedTask(taskId: string, onMissing: () => void) {
 
     // 1. The row.
     if (!row) {
-      row = findRow(taskId);
+      row = findRow(mark, id);
       if (!row) {
         if (now - started > WAIT_FOR_ROW_MS) onMissing();
         else requestAnimationFrame(tick);
@@ -56,13 +69,13 @@ export function showAddedTask(taskId: string, onMissing: () => void) {
     }
     const settled =
       !document.querySelector("dialog[open]") && !typingSomewhere() && now - lastChange >= STILL_FOR_MS;
-    if (!settled && now - foundAt < WAIT_FOR_KEYBOARD_MS) {
+    if (waitForKeyboard && !settled && now - foundAt < WAIT_FOR_KEYBOARD_MS) {
       requestAnimationFrame(tick);
       return;
     }
 
     // The list may have redrawn while we waited: use the row that's there now.
-    const target = row.isConnected ? row : findRow(taskId);
+    const target = row.isConnected ? row : findRow(mark, id);
     if (!target) return onMissing();
     scrollIntoFreeSpace(target);
     glow(target);
@@ -72,8 +85,8 @@ export function showAddedTask(taskId: string, onMissing: () => void) {
 
 // The row on the screen you're looking at. Screens you've left can stay in
 // the page, hidden, so skip any copy that isn't showing.
-function findRow(taskId: string): HTMLElement | null {
-  return showing(document.querySelectorAll<HTMLElement>(`[data-task-row="${CSS.escape(taskId)}"]`));
+function findRow(mark: string, id: string): HTMLElement | null {
+  return showing(document.querySelectorAll<HTMLElement>(`[${mark}="${CSS.escape(id)}"]`));
 }
 
 // The first one that's actually showing (a hidden one has no size).

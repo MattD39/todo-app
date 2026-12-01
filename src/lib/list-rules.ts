@@ -72,3 +72,55 @@ export function listsSummary(lists: { left: number }[]): string {
   const itemWord = left === 1 ? "item" : "items";
   return `${lists.length} ${listWord} · ${left} ${itemWord} left`;
 }
+
+// ─── Items (step 2c) ─────────────────────────────────────────────────────────
+
+export type ItemLike = { id: string; text: string; addedAt: string; tickedAt: string | null };
+
+// "  2 x   milk " → "2 x milk"
+export function cleanItemText(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+// Checks a (cleaned) item. Returns a message to show, or null if it's fine.
+export function checkItemText(text: string): string | null {
+  if (!text) return "Type something to add.";
+  if (text.length > MAX_ITEM_TEXT) return `An item can be up to ${MAX_ITEM_TEXT} characters.`;
+  return null;
+}
+
+// Items match the same way list names do: capitals, extra spaces and simple
+// plurals on the last word don't matter ("egg" = "Eggs"), but different
+// wording does ("2 x milk" isn't "milk").
+export const itemKey = listNameKey;
+
+// What adding `text` to a list should do:
+//   - "add":     it isn't on the list yet → add it;
+//   - "untick":  it's there, ticked (bought last time) → untick it, no copy;
+//   - "already": it's there and not ticked yet → nothing to do.
+export function planAdd<T extends ItemLike>(
+  text: string,
+  items: T[],
+): { kind: "add" } | { kind: "untick" | "already"; item: T } {
+  const key = itemKey(text);
+  const matches = items.filter((item) => itemKey(item.text) === key);
+  // If somehow there are several, a not-ticked one wins (nothing to change).
+  const open = matches.find((item) => !item.tickedAt);
+  if (open) return { kind: "already", item: open };
+  if (matches[0]) return { kind: "untick", item: matches[0] };
+  return { kind: "add" };
+}
+
+// THE order of a list's items, decided only here (so drag-to-reorder can
+// replace it later without touching anything else):
+//   1. not ticked, oldest added first (new ones go to the end);
+//   2. then ticked, most recently ticked first (a mis-tap is easy to spot).
+// Same moment: by id, so the order never jumps around between loads.
+export function sortItems<T extends ItemLike>(items: T[]): T[] {
+  const byId = (a: T, b: T) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const open = items.filter((i) => !i.tickedAt).sort((a, b) => a.addedAt.localeCompare(b.addedAt) || byId(a, b));
+  const ticked = items
+    .filter((i) => i.tickedAt)
+    .sort((a, b) => b.tickedAt!.localeCompare(a.tickedAt!) || byId(a, b));
+  return [...open, ...ticked];
+}

@@ -4,9 +4,13 @@ import { getCurrentUser } from "./auth";
 import { runAsUser, type Db } from "./db";
 import { Prisma } from "@/generated/prisma/client";
 import {
+  checkItemText,
   checkListName,
+  cleanItemText,
   cleanListName,
   findSimilarList,
+  planAdd,
+  sortItems,
   MAX_ITEM_TEXT,
   MAX_ITEMS_PER_LIST,
   MAX_LIST_NAME,
@@ -31,6 +35,16 @@ export class ListError extends Error {
 }
 
 export type ListSummary = { id: string; name: string; left: number; total: number };
+
+// One thing on a list. Times are ISO strings (they travel to the browser).
+// tickedAt: null = not ticked yet.
+export type ItemDTO = { id: string; text: string; addedAt: string; tickedAt: string | null };
+
+// A list with its items, in THE order (sortItems in list-rules.ts).
+export type ListDetail = ListSummary & { items: ItemDTO[] };
+
+// What adding an item did (see planAdd in list-rules.ts).
+export type AddResult = { kind: "added" | "unticked" | "already"; item: { id: string; text: string } };
 
 // Everything needed to put a deleted list back exactly as it was (Undo).
 // Kept by the browser for the few seconds the Undo bar shows; checked again
@@ -59,20 +73,23 @@ export async function listLists(): Promise<ListSummary[]> {
   });
 }
 
-// One list (null if it doesn't exist or isn't yours).
-export async function getList(id: string): Promise<ListSummary | null> {
+// One list with its items (null if it doesn't exist or isn't yours).
+export async function getList(id: string): Promise<ListDetail | null> {
   if (!isUuid(id)) return null;
   return asCurrentUser(async (tx) => {
     const row = await tx.list.findUnique({
       where: { id },
-      select: {
-        id: true,
-        name: true,
-        _count: { select: { items: true } },
-        items: { where: { tickedAt: null }, select: { id: true } },
-      },
+      select: { id: true, name: true, items: { select: itemSelect } },
     });
-    return row && { id: row.id, name: row.name, left: row.items.length, total: row._count.items };
+    if (!row) return null;
+    const items = sortItems(row.items.map(toItemDTO));
+    return {
+      id: row.id,
+      name: row.name,
+      left: items.filter((item) => !item.tickedAt).length,
+      total: items.length,
+      items,
+    };
   });
 }
 
@@ -103,6 +120,120 @@ export async function renameList(id: string, rawName: string): Promise<{ id: str
     if (!existing.some((list) => list.id === id)) throw new ListError(GONE);
     refuseSimilar(name, existing, id);
     return saveName(() => tx.list.update({ where: { id }, data: { name }, select: { id: true, name: true } }), name);
+  });
+}
+
+// Adds an item to a list, following the "already on the list" rule: if it's
+// there and ticked, it's unticked (and counts as just added, so it goes to
+// the end of the not-ticked items); if it's there and not ticked, nothing
+// changes. Matching ignores capitals, spaces and simple plurals.
+export async function addItem(listId: string, rawText: string): Promise<AddResult> {
+  const text = cleanItemText(rawText);
+  const problem = checkItemText(text);
+  if (problem) throw new ListError(problem);
+  if (!isUuid(listId)) throw new ListError(GONE);
+  return asCurrentUser(async (tx) => {
+    const list = await tx.list.findUnique({ where: { id: listId }, select: { items: { select: itemSelect } } });
+    if (!list) throw new ListError(GONE);
+    const plan = planAdd(text, list.items.map(toItemDTO));
+    if (plan.kind === "already") return { kind: "already", item: { id: plan.item.id, text: plan.item.text } };
+    if (plan.kind === "untick") {
+      await tx.listItem.update({ where: { id: plan.item.id }, data: { tickedAt: null, addedAt: new Date() } });
+      return { kind: "unticked", item: { id: plan.item.id, text: plan.item.text } };
+    }
+    if (list.items.length >= MAX_ITEMS_PER_LIST) {
+      throw new ListError(`A list can have up to ${MAX_ITEMS_PER_LIST} items. Clear some ticked ones first.`);
+    }
+    const made = await tx.listItem.create({ data: { listId, text }, select: { id: true, text: true } });
+    return { kind: "added", item: made };
+  });
+}
+
+// Ticks or unticks one item. Unticking puts it back in its old place (it
+// keeps the time it was added); adding it again instead puts it at the end.
+export async function setItemTicked(itemId: string, ticked: boolean): Promise<void> {
+  if (!isUuid(itemId)) throw new ListError(ITEM_GONE);
+  await asCurrentUser(async (tx) => {
+    // updateMany: no error when there's no such item; the count says so.
+    const { count } = await tx.listItem.updateMany({
+      where: { id: itemId },
+      data: { tickedAt: ticked ? new Date() : null },
+    });
+    if (count === 0) throw new ListError(ITEM_GONE);
+  });
+}
+
+// Deletes one item. Returns a copy of it for Undo.
+export async function deleteItem(itemId: string): Promise<{ listId: string; item: ItemDTO }> {
+  if (!isUuid(itemId)) throw new ListError(ITEM_GONE);
+  return asCurrentUser(async (tx) => {
+    const row = await tx.listItem.findUnique({ where: { id: itemId }, select: { ...itemSelect, listId: true } });
+    if (!row) throw new ListError(ITEM_GONE);
+    await tx.listItem.delete({ where: { id: itemId } });
+    return { listId: row.listId, item: toItemDTO(row) };
+  });
+}
+
+// "Clear ticked": deletes every ticked item on a list. Returns copies for Undo.
+export async function clearTicked(listId: string): Promise<ItemDTO[]> {
+  if (!isUuid(listId)) throw new ListError(GONE);
+  return asCurrentUser(async (tx) => {
+    const rows = await tx.listItem.findMany({ where: { listId, tickedAt: { not: null } }, select: itemSelect });
+    if (rows.length) await tx.listItem.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+    return rows.map(toItemDTO);
+  });
+}
+
+// "Untick all": unticks every ticked item on a list (each goes back to its
+// old place). Returns what each was, for Undo.
+export async function untickAll(listId: string): Promise<{ id: string; tickedAt: string }[]> {
+  if (!isUuid(listId)) throw new ListError(GONE);
+  return asCurrentUser(async (tx) => {
+    const rows = await tx.listItem.findMany({
+      where: { listId, tickedAt: { not: null } },
+      select: { id: true, tickedAt: true },
+    });
+    if (rows.length) await tx.listItem.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { tickedAt: null } });
+    return rows.map((r) => ({ id: r.id, tickedAt: r.tickedAt!.toISOString() }));
+  });
+}
+
+// Undo for deleting an item or Clear ticked: puts the items back on their
+// list exactly as they were (same ids, times and ticks). Checked in full,
+// since the copies came back from the browser. Items already back (Undo
+// tapped twice) are skipped.
+export async function restoreItems(listId: string, copies: unknown): Promise<void> {
+  const parsed = itemsShape.safeParse(copies);
+  if (!isUuid(listId) || !parsed.success) throw new ListError("Couldn't bring that back.");
+  const items = parsed.data;
+  await asCurrentUser(async (tx) => {
+    const list = await tx.list.findUnique({ where: { id: listId }, select: { _count: { select: { items: true } } } });
+    if (!list) throw new ListError(GONE);
+    if (list._count.items + items.length > MAX_ITEMS_PER_LIST) {
+      throw new ListError(`Couldn't bring them back: a list can have up to ${MAX_ITEMS_PER_LIST} items.`);
+    }
+    await tx.listItem.createMany({
+      data: items.map((item) => ({
+        id: item.id,
+        listId,
+        text: item.text,
+        addedAt: new Date(item.addedAt),
+        tickedAt: item.tickedAt ? new Date(item.tickedAt) : null,
+      })),
+      skipDuplicates: true,
+    });
+  });
+}
+
+// Undo for Untick all: ticks those items again, with their old tick times.
+// Ones ticked again or deleted since are left as they are.
+export async function retickItems(listId: string, ticks: unknown): Promise<void> {
+  const parsed = ticksShape.safeParse(ticks);
+  if (!isUuid(listId) || !parsed.success) throw new ListError("Couldn't undo that.");
+  await asCurrentUser(async (tx) => {
+    for (const { id, tickedAt } of parsed.data) {
+      await tx.listItem.updateMany({ where: { id, listId, tickedAt: null }, data: { tickedAt: new Date(tickedAt) } });
+    }
   });
 }
 
@@ -168,6 +299,25 @@ export async function restoreList(copy: unknown): Promise<{ id: string; name: st
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const GONE = "That list doesn't exist any more.";
+const ITEM_GONE = "That item isn't on the list any more.";
+
+const itemSelect = { id: true, text: true, addedAt: true, tickedAt: true } as const;
+
+function toItemDTO(row: { id: string; text: string; addedAt: Date; tickedAt: Date | null }): ItemDTO {
+  return { id: row.id, text: row.text, addedAt: row.addedAt.toISOString(), tickedAt: row.tickedAt?.toISOString() ?? null };
+}
+
+const itemShape = z.object({
+  id: z.uuid(),
+  text: z.string().trim().min(1).max(MAX_ITEM_TEXT),
+  addedAt: z.iso.datetime(),
+  tickedAt: z.iso.datetime().nullable(),
+});
+const itemsShape = z.array(itemShape).min(1).max(MAX_ITEMS_PER_LIST);
+const ticksShape = z
+  .array(z.object({ id: z.uuid(), tickedAt: z.iso.datetime() }))
+  .min(1)
+  .max(MAX_ITEMS_PER_LIST);
 
 const deletedListShape = z.object({
   id: z.uuid(),

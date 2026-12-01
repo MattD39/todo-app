@@ -1269,3 +1269,47 @@ Short entries, added as each new step is finished and committed.
     A-to-Z order and counts; I broke the plural rule on purpose to make sure
     it notices). I passed 17 computer tests (one skipped because I already
     had a list). Not pushed yet: Lists goes live after the next step.
+
+- **Dec 1 — Lists, part 3 (2c): inside a list.** Lists now actually work:
+  add things, tick them off at the shop, and tidy up afterwards.
+  - **Adding:** the Add box sits in the top bar, which stays in place
+    while the list scrolls. Enter (or Add) adds the item and keeps the
+    cursor in the box, so on the iPhone the keyboard stays up for the next
+    one. A new item glows green and, if it lands out of sight, the page
+    scrolls to it. On a computer, opening a list puts the cursor in the Add
+    box straight away (like Chat); on the iPhone it doesn't, so the keyboard
+    doesn't pop up when I only want to tick things.
+  - **Already on the list:** adding something that's already there doesn't
+    make a copy. If it's not ticked yet: "Milk is already on the list". If
+    it was ticked (bought last time): it's unticked and moves to the end,
+    "Eggs is back on the list". Capitals, spaces and simple plurals don't
+    matter ("egg" = "Eggs").
+  - **Ticking:** tap anywhere on a row. Ticked items move to a "Ticked"
+    section at the bottom, greyed and crossed out, newest first (so a
+    mis-tap is easy to spot); unticking puts an item back in its old place.
+    A scroll or a swipe never counts as a tap.
+  - **Tidying, each with a 6-second Undo:** swipe an item left to delete
+    it; "Untick all" (for packing lists) unticks everything, and Undo
+    re-ticks them in their old order; "Clear ticked" removes everything
+    ticked, and Undo brings it all back. No "Are you sure?" boxes: Undo is
+    the safety net.
+  - **Instant, but honest:** every change shows on screen straight away and
+    saves in the background. If saving fails (no signal in the shop), the
+    screen goes back to how it was and says "Couldn't save. Check your
+    connection and try again." Nothing is lost silently. (Working fully
+    offline is still a possible later feature.)
+  - **One swipe for everything:** the swipe-to-delete gesture moved, line
+    for line, out of the task rows into a shared piece that task rows and
+    list items both use, so they feel the same. I re-tested task swipe on
+    Today, Done and in Edit mode to make sure nothing changed.
+  - **Ready for later:** the order of items is decided in one place, and
+    nothing else depends on it, so dragging items into my own order can be
+    added later without untangling anything.
+  - **Checks:** `npm run check:lists` grew to 42 (the "already on the
+    list" rule, plurals, and the order, with the rule broken on purpose to
+    make sure the check notices). All the other free checks, the 21 privacy
+    tests and the full production build pass. I passed 2c's computer tests
+    in four rounds (14, 13, 15 and 29), including re-checks of the 2b
+    pop-up fix (Back while a box is open, Undo then reopening, and Escape on
+    Settings, Empty bin, Clear chat and the task sheet), plus 4 for the
+    auto-focus.

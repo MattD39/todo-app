@@ -8,7 +8,9 @@
 //   - renaming a list to its own name with new capitals is allowed;
 //   - name tidying and the name checks (empty, too long);
 //   - A-to-Z order (capitals ignored, numbers read as numbers);
-//   - the "5 left" label and the summary line under the Lists title.
+//   - the "5 left" label and the summary line under the Lists title;
+//   - items: tidying, the "already on the list" rule (incl. "egg" = "Eggs"),
+//     and THE order (not ticked oldest first, then ticked newest first).
 // Exits with an error if any check fails.
 
 import path from "node:path";
@@ -84,6 +86,47 @@ check('"0 left"', rules.leftLabel(0) === "0 left");
 check("no lists", rules.listsSummary([]) === "No lists yet");
 check("one list, one item", rules.listsSummary([{ left: 1 }]) === "1 list · 1 item left");
 check("three lists", rules.listsSummary([{ left: 5 }, { left: 0 }, { left: 9 }]) === "3 lists · 14 items left");
+
+console.log("\nItems: tidying and checking");
+check("item spaces tidied", rules.cleanItemText("  2 x   milk ") === "2 x milk");
+check("empty item refused", rules.checkItemText("") !== null);
+check(`${rules.MAX_ITEM_TEXT} characters is fine`, rules.checkItemText("x".repeat(rules.MAX_ITEM_TEXT)) === null);
+check(`${rules.MAX_ITEM_TEXT + 1} characters is refused`, rules.checkItemText("x".repeat(rules.MAX_ITEM_TEXT + 1)) !== null);
+
+console.log("\nItems: the \"already on the list\" rule");
+const T = (id: string, text: string, addedAt: string, tickedAt: string | null = null) => ({ id, text, addedAt, tickedAt });
+const shopping = [
+  T("a", "Milk", "2026-12-01T10:00:00.000Z"),
+  T("b", "Eggs", "2026-12-01T10:01:00.000Z", "2026-12-01T12:00:00.000Z"),
+  T("c", "2 x bread", "2026-12-01T10:02:00.000Z"),
+];
+const plan = (text: string) => rules.planAdd(text, shopping);
+check("new item → add", plan("Butter").kind === "add");
+check("'milk' while Milk is not ticked → already", plan("milk").kind === "already");
+check("'MILK  ' → already (capitals, spaces)", plan("MILK  ").kind === "already");
+const egg = plan("egg");
+check("'egg' while Eggs is ticked → untick Eggs", egg.kind === "untick" && "item" in egg && egg.item.id === "b");
+check("'bread' isn't '2 x bread' → add", plan("bread").kind === "add");
+const both = rules.planAdd("milk", [T("x", "milk", "2026-12-01T09:00:00.000Z", "2026-12-01T11:00:00.000Z"), T("y", "Milk", "2026-12-01T10:00:00.000Z")]);
+check("ticked and not-ticked copies → the not-ticked one is 'already'", both.kind === "already" && "item" in both && both.item.id === "y");
+
+console.log("\nItems: the order");
+const order = rules
+  .sortItems([
+    T("t1", "ticked first", "2026-12-01T09:00:00.000Z", "2026-12-01T11:00:00.000Z"),
+    T("o2", "added second", "2026-12-01T10:00:00.000Z"),
+    T("t2", "ticked last", "2026-12-01T09:30:00.000Z", "2026-12-01T12:00:00.000Z"),
+    T("o1", "added first", "2026-12-01T08:00:00.000Z"),
+    T("o3", "added third", "2026-12-01T10:30:00.000Z"),
+  ])
+  .map((i) => i.id);
+check(
+  "not ticked oldest first, then ticked newest-ticked first",
+  JSON.stringify(order) === JSON.stringify(["o1", "o2", "o3", "t2", "t1"]),
+  JSON.stringify(order),
+);
+const tie = rules.sortItems([T("b", "x", "2026-12-01T08:00:00.000Z"), T("a", "y", "2026-12-01T08:00:00.000Z")]).map((i) => i.id);
+check("added at the same moment → steady order (by id)", JSON.stringify(tie) === JSON.stringify(["a", "b"]));
 
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");
 if (failures) process.exit(1);

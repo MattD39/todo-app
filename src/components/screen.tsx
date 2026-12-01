@@ -186,15 +186,19 @@ function ScreenFrame({ tab, data, children }: { tab: Tab; data: ScreenData; chil
 // The toast (for "Deleted Groceries · Undo") comes from src/app/lists/layout.tsx.
 // `picked`: the category chips that were on, only carried along so they're
 // still on when you go back to a task screen.
+// `header`: extra things pinned in the header (a list's Add box), so they
+// stay in view while the items scroll underneath.
 export async function ListsScreen({
   title,
   stats,
   picked,
+  header,
   children,
 }: {
   title?: string;
   stats: React.ReactNode;
   picked: string[];
+  header?: React.ReactNode;
   children: React.ReactNode;
 }) {
   // Who's signed in first: the clock can only be read after that (Next.js rule).
@@ -209,7 +213,9 @@ export async function ListsScreen({
         email={user.email ?? ""}
         dateLine={formatDay(nowIn(timeZone).today)}
         stats={stats}
-      />
+      >
+        {header}
+      </ScreenHeader>
       {children}
       <TabBar current="lists" picked={picked} />
     </>

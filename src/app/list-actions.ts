@@ -2,7 +2,23 @@
 
 import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
-import { createList, deleteList, ListError, renameList, restoreList, type DeletedList } from "@/lib/lists";
+import {
+  addItem,
+  clearTicked,
+  createList,
+  deleteItem,
+  deleteList,
+  ListError,
+  renameList,
+  restoreItems,
+  restoreList,
+  retickItems,
+  setItemTicked,
+  untickAll,
+  type AddResult,
+  type DeletedList,
+  type ItemDTO,
+} from "@/lib/lists";
 
 // Server actions for Lists: functions the browser can call. Anyone could call
 // these directly, so they never trust the input — they hand it to
@@ -39,6 +55,47 @@ export async function deleteListAction(id: unknown): Promise<ListActionResult<De
 
 export async function restoreListAction(copy: unknown): Promise<ListActionResult<{ id: string; name: string }>> {
   return run("bring the list back", () => restoreList(copy));
+}
+
+// ─── Items ───────────────────────────────────────────────────────────────────
+
+export async function addItemAction(listId: unknown, text: unknown): Promise<ListActionResult<AddResult>> {
+  if (typeof listId !== "string" || typeof text !== "string") return { error: "Something went wrong." };
+  return run("add that", () => addItem(listId, text));
+}
+
+export async function setItemTickedAction(itemId: unknown, ticked: unknown): Promise<ListActionResult<void>> {
+  if (typeof itemId !== "string" || typeof ticked !== "boolean") return { error: "Something went wrong." };
+  return run(ticked ? "tick that" : "untick that", () => setItemTicked(itemId, ticked));
+}
+
+export async function deleteItemAction(
+  itemId: unknown,
+): Promise<ListActionResult<{ listId: string; item: ItemDTO }>> {
+  if (typeof itemId !== "string") return { error: "Something went wrong." };
+  return run("delete that", () => deleteItem(itemId));
+}
+
+export async function clearTickedAction(listId: unknown): Promise<ListActionResult<ItemDTO[]>> {
+  if (typeof listId !== "string") return { error: "Something went wrong." };
+  return run("clear the ticked items", () => clearTicked(listId));
+}
+
+export async function untickAllAction(listId: unknown): Promise<ListActionResult<{ id: string; tickedAt: string }[]>> {
+  if (typeof listId !== "string") return { error: "Something went wrong." };
+  return run("untick them", () => untickAll(listId));
+}
+
+// Undo for deleting an item and for Clear ticked.
+export async function restoreItemsAction(listId: unknown, copies: unknown): Promise<ListActionResult<void>> {
+  if (typeof listId !== "string") return { error: "Something went wrong." };
+  return run("bring that back", () => restoreItems(listId, copies));
+}
+
+// Undo for Untick all.
+export async function retickItemsAction(listId: unknown, ticks: unknown): Promise<ListActionResult<void>> {
+  if (typeof listId !== "string") return { error: "Something went wrong." };
+  return run("undo that", () => retickItems(listId, ticks));
 }
 
 // Shared by every action: do the change, turn problems into a friendly

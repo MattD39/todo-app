@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { swipeDelete, undoSwipeDelete } from "@/app/task-actions";
 import { useToast } from "./task-editor";
 import { useEditMode } from "./edit-mode";
+import { DELETE_WIDTH, useSwipeReveal } from "./use-swipe-reveal";
 
 // A task row you can swipe left to reveal a red Delete button, like the
 // iPhone's own apps. Swiping back right, tapping the row or tapping anywhere
@@ -18,13 +19,11 @@ import { useEditMode } from "./edit-mode";
 // (or mouse) has moved a little. Mostly sideways → it's a swipe; mostly up or
 // down → the page scrolls as normal and the row ignores it. After a swipe,
 // the tap that ends it is swallowed, so it can't open or tick the task.
+// (The gesture itself lives in use-swipe-reveal.ts, shared with list items.)
 //
 // Edit mode (see edit-mode.tsx): the tick box folds away and a select circle
 // takes the Delete button's place. Tapping anywhere on the row selects it;
 // its tick box and title can't be tapped, and it can't be swiped.
-
-const DELETE_WIDTH = 88; // px: the Delete button's width when fully out
-const DECIDE_AFTER = 8; // px of movement before deciding swipe vs scroll
 
 type Target = { taskId: string } | { completionId: string };
 
@@ -47,103 +46,18 @@ export function SwipeRow({
   const key = "taskId" in target ? `task:${target.taskId}` : `tick:${target.completionId}`;
   const selected = edit?.selected.has(key) ?? false;
   const register = edit?.register;
-  const [offset, setOffset] = useState(0); // 0 = closed, -DELETE_WIDTH = open
-  const [dragging, setDragging] = useState(false);
+  const { offset, dragging, open, rowRef, close, handlers } = useSwipeReveal(editing);
   const [gone, setGone] = useState(false); // hidden straight away while it's deleted
-  const rowRef = useRef<HTMLLIElement>(null);
-  const gesture = useRef({ x: 0, y: 0, from: 0, mode: "none" as "none" | "undecided" | "swipe" | "scroll" });
-  const offsetRef = useRef(0);
-  const swipedRef = useRef(false); // a swipe just ended: swallow the click that follows
-  const open = offset !== 0 && !dragging;
-
-  function move(to: number) {
-    offsetRef.current = to;
-    setOffset(to);
-  }
-
-  // Tapping anywhere outside the row closes it.
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => {
-      if (!rowRef.current?.contains(e.target as Node)) move(0);
-    };
-    document.addEventListener("pointerdown", close, true);
-    return () => document.removeEventListener("pointerdown", close, true);
-  }, [open]);
 
   // Tells edit mode this row is on the screen (and when it goes away).
   useEffect(() => register?.(key), [register, key]);
-
-  // Entering edit mode closes a half-open swipe, so the row is closed again
-  // when edit mode ends. (State is reset while rendering, the refs after.)
-  const [wasEditing, setWasEditing] = useState(editing);
-  if (editing !== wasEditing) {
-    setWasEditing(editing);
-    if (editing) {
-      setDragging(false);
-      setOffset(0);
-    }
-  }
-  useEffect(() => {
-    if (!editing) return;
-    gesture.current.mode = "none";
-    offsetRef.current = 0;
-  }, [editing]);
-
-  function onPointerDown(e: React.PointerEvent) {
-    if (editing) return; // no swiping in edit mode
-    if (e.button !== 0) return; // left mouse button or a finger only
-    swipedRef.current = false;
-    gesture.current = { x: e.clientX, y: e.clientY, from: offsetRef.current, mode: "undecided" };
-  }
-
-  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    const g = gesture.current;
-    if (g.mode === "none" || g.mode === "scroll") return;
-    const dx = e.clientX - g.x;
-    const dy = e.clientY - g.y;
-    if (g.mode === "undecided") {
-      if (Math.abs(dx) < DECIDE_AFTER && Math.abs(dy) < DECIDE_AFTER) return;
-      if (Math.abs(dy) >= Math.abs(dx)) {
-        g.mode = "scroll"; // up/down: leave it to the page
-        return;
-      }
-      g.mode = "swipe";
-      swipedRef.current = true;
-      setDragging(true);
-      e.currentTarget.setPointerCapture(e.pointerId); // keep following even off the row
-    }
-    e.preventDefault(); // no text selection while dragging with a mouse
-    // Follows your finger; a little stretch past the button, never to the right.
-    move(Math.min(0, Math.max(-DELETE_WIDTH * 1.25, g.from + dx)));
-  }
-
-  function onPointerEnd() {
-    const g = gesture.current;
-    if (g.mode === "swipe") {
-      setDragging(false);
-      // Past halfway: stays open. Otherwise it springs back.
-      move(offsetRef.current < -DELETE_WIDTH / 2 ? -DELETE_WIDTH : 0);
-    }
-    g.mode = "none";
-  }
-
-  // Runs before the row's own buttons (tick box, open task) see the click.
-  function onClickCapture(e: React.MouseEvent) {
-    if (swipedRef.current || offsetRef.current !== 0) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!swipedRef.current) move(0); // tapping an open row closes it
-      swipedRef.current = false;
-    }
-  }
 
   async function remove() {
     setGone(true);
     const result = await swipeDelete(target);
     if (result.error || !result.value) {
       setGone(false);
-      move(0);
+      close();
       toast(result.error ?? "Couldn't delete. Try again.");
       return;
     }
@@ -203,11 +117,7 @@ export function SwipeRow({
         // The glow goes on this part (the text), so it stays under the red
         // Delete button, which sits on top of it.
         data-task-row={rowId}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        onClickCapture={onClickCapture}
+        {...handlers}
         // pan-y: up/down still scrolls the page; sideways comes to us.
         className={`group/row relative flex touch-pan-y items-start gap-3 bg-surface ${
           dragging || editing ? "select-none" : ""
