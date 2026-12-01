@@ -27,6 +27,8 @@ import { useEditMode } from "./edit-mode";
 import { CategoryField } from "./category-field";
 import { showAddedTask } from "./added-glow";
 import { reminderHint, type ReminderSetup } from "@/lib/reminder-hint";
+import { ShowToast, ToastBubble, useToast, useToastState } from "./toast";
+import { closeOnLeave, openModal, reopened } from "./use-modal-dialog";
 
 // Everything for adding and editing tasks:
 //   • TaskEditorProvider — wraps a screen; owns "is the editor open, and for which task?"
@@ -41,15 +43,10 @@ import { reminderHint, type ReminderSetup } from "@/lib/reminder-hint";
 type Editing = { mode: "new"; dueDate?: string } | { mode: "edit"; task: TaskDTO };
 
 const OpenEditor = createContext<(editing: Editing) => void>(() => {});
-// A toast can carry one button, e.g. Undo.
-type ToastAction = { label: string; onClick: () => void };
-type Toast = { message: string; action?: ToastAction };
 
-const ShowToast = createContext<(message: string, action?: ToastAction, ms?: number) => void>(() => {});
-
-export function useToast() {
-  return use(ShowToast);
-}
+// The toast now lives in ./toast (shared with the Lists screens); still
+// exported from here so existing imports keep working.
+export { useToast };
 
 export function TaskEditorProvider({
   savedCategories,
@@ -83,18 +80,7 @@ export function TaskEditorProvider({
   }, []);
   const close = useCallback(() => setEditing(null), []);
 
-  const [currentToast, setCurrentToast] = useState<Toast | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const hideToast = useCallback(() => {
-    clearTimeout(toastTimer.current);
-    setCurrentToast(null);
-  }, []);
-  const toast = useCallback((message: string, action?: ToastAction, ms?: number) => {
-    setCurrentToast({ message, action });
-    clearTimeout(toastTimer.current);
-    // Longer when there's a button, so there's time to tap it.
-    toastTimer.current = setTimeout(() => setCurrentToast(null), ms ?? (action ? 6000 : 2600));
-  }, []);
+  const { current: currentToast, show: toast, hide: hideToast } = useToastState();
 
   // A task was just added from the Add task sheet: if it won't show on this
   // screen (another screen, or hidden by the chips), say where it went.
@@ -134,28 +120,7 @@ export function TaskEditorProvider({
             onAdded={onAdded}
           />
         )}
-        {/* aria-live: screen readers announce the message when it appears. */}
-        <div role="status" aria-live="polite">
-          {currentToast && (
-            <div className="fixed bottom-[calc(64px+86px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex w-max max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-center text-[0.9rem] text-bg">
-              <span>{currentToast.message}</span>
-              {currentToast.action && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const { onClick } = currentToast.action!;
-                    hideToast();
-                    onClick();
-                  }}
-                  // Negative margin: a bigger tap target without a taller bar.
-                  className="-my-2 -mr-2 rounded-full px-2 py-2 font-bold text-accent-soft underline underline-offset-2"
-                >
-                  {currentToast.action.label}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        <ToastBubble current={currentToast} hide={hideToast} />
       </ShowToast>
     </OpenEditor>
   );
@@ -367,8 +332,11 @@ function TaskSheet({
   const titleRef = useRef<HTMLInputElement>(null);
   const isNew = !task;
   useLayoutEffect(() => {
-    dialogRef.current?.showModal();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    openModal(dialog); // never fails, even coming back to a page kept in the background
     if (isNew) titleRef.current?.focus();
+    return closeOnLeave(dialog);
   }, [isNew]);
   useFitVisibleScreen(dialogRef);
   const backdropClose = useBackdropClose(onClose);
@@ -404,7 +372,8 @@ function TaskSheet({
     <dialog
       ref={dialogRef}
       aria-labelledby="sheet-title"
-      onClose={() => {
+      onClose={(e) => {
+        if (reopened(e)) return;
         // Closing with Escape hands focus back to whatever had it before the
         // sheet opened: for Add task, the invisible keyboard opener. Let go of
         // it so typing doesn't vanish into it (and no keyboard pops up).

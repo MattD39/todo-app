@@ -8,6 +8,7 @@ import type { Problem } from "./api-problem";
 import { PasswordField } from "./password-field";
 import { announceSignedIn, useSignInCount } from "./signed-in";
 import { useBackdropClose } from "./use-backdrop-close";
+import { reopened, useModalDialog } from "./use-modal-dialog";
 
 // A problem message for the Claude features (red, read out by screen readers).
 // When you've been signed out it adds a Sign in button, which opens a small
@@ -73,9 +74,7 @@ function SignInDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn
   const [pending, setPending] = useState(false);
   const backdropClose = useBackdropClose(onClose);
 
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
+  useModalDialog(dialogRef);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -109,6 +108,7 @@ function SignInDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn
       onCancel={(e) => e.stopPropagation()}
       onClose={(e) => {
         e.stopPropagation();
+        if (reopened(e)) return;
         onClose();
       }}
       {...backdropClose}

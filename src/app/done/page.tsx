@@ -1,11 +1,14 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { listDoneTasks } from "@/lib/tasks";
 import { inCategories } from "@/lib/views";
 import { TaskGroup } from "@/components/task-list";
-import { loadScreen, Screen, ScreenLoading, Status, type SearchParams } from "@/components/screen";
+import { hrefFor, loadScreen, Screen, ScreenLoading, Status, type SearchParams } from "@/components/screen";
 
 // The Done screen: finished tasks and each tick of a repeating task ("brush
 // teeth" ticked today shows here as its own entry), most recent first.
+// Opened from "See done tasks →" at the bottom of Today (it used to be a tab);
+// everything else about it is unchanged.
 export default function DonePage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="mx-auto max-w-[640px] px-4 pb-40">
@@ -24,6 +27,12 @@ async function Done({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <Screen tab="done" data={data}>
+      <Link
+        href={hrefFor("today", data.picked)}
+        className="-ml-2 inline-block rounded-lg px-2 py-2 font-bold text-accent underline-offset-2 hover:underline"
+      >
+        ← Today
+      </Link>
       {tasks.length === 0 ? (
         <Status>Finished tasks show up here.</Status>
       ) : (

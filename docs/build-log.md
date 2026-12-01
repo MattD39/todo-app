@@ -1230,3 +1230,42 @@ Short entries, added as each new step is finished and committed.
     yours over; you can make, rename, tick and delete your own, within the
     limits), and the existing "sees nothing" and "public API is locked"
     tests now cover lists too. All 21 pass.
+
+- **Dec 1 — Lists, part 2 (2b): the Lists tab.** Lists took Done's place in
+  the tab bar (Today · Upcoming · Calendar · Lists · Chat), and Done moved
+  to a "See done tasks →" link at the bottom of Today, with "← Today" to
+  come back. The Done screen itself wasn't touched, so swipe to delete,
+  Edit and batch delete, Undo, repeating-task ticks and Recently deleted all
+  work as before. Category chips still carry across screens.
+  - **The Lists screen:** my lists A to Z, each with how many items are
+    left ("Groceries · 5 left"), and a New list button. Each list has its
+    own page with ⋯ → Rename and Delete list. Adding and ticking items is
+    the next step.
+  - **No near-copies:** "grocery", "GROCERIES" or "  groceries " count as
+    the same list as "Groceries" (capitals, spaces and simple plurals
+    don't matter), so the app says "You already have a list called
+    Groceries" and offers to open it. Changing only the capitals of a
+    list's own name is fine. Chat and the connector will use the same rule.
+  - **Delete, with a safety net:** it asks first, then shows "Deleted
+    Groceries · Undo" for 6 seconds, which brings back the list and every
+    item exactly as they were. The Undo bar is now one shared piece, used by
+    the task screens and Lists alike.
+  - **A bug found while testing:** the app crashed once with "The dialog is
+    already open". The cause: this version of Next.js doesn't throw a page
+    away when you leave it, it keeps it hidden in the background and shows it
+    again when you come back. A pop-up box that was open when you left was
+    still open in the hidden page, so coming back tried to open it a second
+    time, and the browser refused. It could have happened with any of the
+    app's 6 pop-up boxes (confirm boxes like Empty bin or Clear chat, the
+    task sheet, Settings, "Sign in again", and the Lists boxes). The fix is
+    one shared helper they all use now: opening a box that's already open
+    does nothing instead of crashing, and leaving a page closes its box, as
+    if you'd pressed Escape.
+  - **Lesson:** after a database change, restart the dev server. The running
+    one still had the old database description, so Lists failed with
+    "Cannot read properties of undefined (reading 'findMany')" until a
+    restart.
+  - **Checks:** `npm run check:lists` (30 free checks of the name rules,
+    A-to-Z order and counts; I broke the plural rule on purpose to make sure
+    it notices). I passed 17 computer tests (one skipped because I already
+    had a list). Not pushed yet: Lists goes live after the next step.

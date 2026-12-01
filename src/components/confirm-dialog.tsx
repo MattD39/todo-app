@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useBackdropClose } from "./use-backdrop-close";
+import { reopened, useModalDialog } from "./use-modal-dialog";
 
 // A small "Are you sure?" pop-up in the app's own style (the browser's
 // built-in confirm() box looks out of place, especially on iPhone).
@@ -22,16 +23,17 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const backdropClose = useBackdropClose(onCancel);
 
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
+  useModalDialog(dialogRef);
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby="confirm-title"
       aria-describedby="confirm-body"
-      onClose={onCancel}
+      onClose={(e) => {
+        if (reopened(e)) return;
+        onCancel();
+      }}
       {...backdropClose}
       className="m-auto w-[min(360px,calc(100%-32px))] rounded-[18px] bg-bg p-0 text-ink backdrop:bg-[rgba(10,16,12,.45)]"
     >

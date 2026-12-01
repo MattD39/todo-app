@@ -20,8 +20,21 @@ export { Status } from "./status";
 
 // The frame shared by the Today, Upcoming, Calendar, Done and Chat screens: title + date,
 // summary line, category filter chips, the add/edit editor, and the tab bar.
+// The Lists screens use a lighter frame (ListsScreen, below): same header and
+// tab bar, but no task editor, chips or Edit button.
 
-export type Tab = "today" | "upcoming" | "calendar" | "done" | "chat";
+// "done" is a screen but not a tab: it's opened from "See done tasks →" at the
+// bottom of Today (Lists took its place in the tab bar).
+export type Tab = "today" | "upcoming" | "calendar" | "done" | "lists" | "chat";
+
+const PATHS: Record<Tab, string> = {
+  today: "/",
+  upcoming: "/upcoming",
+  calendar: "/calendar",
+  done: "/done",
+  lists: "/lists",
+  chat: "/chat",
+};
 
 const TABS: { tab: Tab; label: string; path: string; icon: React.ReactNode }[] = [
   {
@@ -47,7 +60,13 @@ const TABS: { tab: Tab; label: string; path: string; icon: React.ReactNode }[] =
       </>
     ),
   },
-  { tab: "done", label: "Done", path: "/done", icon: <path d="M20 6 9 17l-5-5" /> },
+  {
+    tab: "lists",
+    label: "Lists",
+    path: "/lists",
+    // A checklist: two ticked lines and one open one.
+    icon: <path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M4 17.5h2M10 6h11M10 12h11M10 18h11" />,
+  },
   {
     tab: "chat",
     label: "Chat",
@@ -61,6 +80,7 @@ const TITLES: Record<Tab, string> = {
   upcoming: "Upcoming",
   calendar: "Calendar",
   done: "Done",
+  lists: "Lists",
   chat: "Chat",
 };
 
@@ -108,7 +128,7 @@ function ScreenFrame({ tab, data, children }: { tab: Tab; data: ScreenData; chil
       defaultCategory={defaultCategory(data.picked)}
       today={data.now.today}
       reminders={data.reminders}
-      screen={tab === "chat" ? null : tab}
+      screen={tab === "chat" || tab === "lists" ? null : tab}
       picked={data.picked}
       showAddButton={tab !== "chat"} // it would sit on top of the chat's Send button
       enterToAdd={tab === "today" || tab === "upcoming" || tab === "calendar"}
@@ -161,6 +181,48 @@ function ScreenFrame({ tab, data, children }: { tab: Tab; data: ScreenData; chil
   );
 }
 
+// The Lists screens' frame: the same header (title, date, Settings) and tab
+// bar as the task screens, without the task editor, chips or Edit button.
+// The toast (for "Deleted Groceries · Undo") comes from src/app/lists/layout.tsx.
+// `picked`: the category chips that were on, only carried along so they're
+// still on when you go back to a task screen.
+export async function ListsScreen({
+  title,
+  stats,
+  picked,
+  children,
+}: {
+  title?: string;
+  stats: React.ReactNode;
+  picked: string[];
+  children: React.ReactNode;
+}) {
+  // Who's signed in first: the clock can only be read after that (Next.js rule).
+  const user = await getCurrentUser();
+  const timeZone = await getTimeZone();
+  return (
+    <>
+      <RefreshOnReturn />
+      <ScreenHeader
+        tab="lists"
+        title={title}
+        email={user.email ?? ""}
+        dateLine={formatDay(nowIn(timeZone).today)}
+        stats={stats}
+      />
+      {children}
+      <TabBar current="lists" picked={picked} />
+    </>
+  );
+}
+
+// The category chips carried in the address (?cat=Work), as plain names. Only
+// used to carry them along; the task screens check them properly.
+export async function carriedCategories(searchParams: SearchParams): Promise<string[]> {
+  const cat = (await searchParams).cat;
+  return (Array.isArray(cat) ? cat : cat ? [cat] : []).slice(0, 20);
+}
+
 // Shown on its own while a screen loads, so the title and tab bar don't jump.
 export function ScreenLoading({ tab }: { tab: Tab }) {
   return (
@@ -173,12 +235,14 @@ export function ScreenLoading({ tab }: { tab: Tab }) {
 
 function ScreenHeader({
   tab,
+  title,
   email,
   dateLine,
   stats,
   children,
 }: {
   tab: Tab;
+  title?: string; // instead of the tab's name (a list's own page shows the list's name)
   email?: string; // missing while the screen loads
   dateLine?: string;
   stats?: React.ReactNode;
@@ -187,7 +251,7 @@ function ScreenHeader({
   return (
     <header className="sticky top-[env(safe-area-inset-top,0px)] z-[5] flex flex-col gap-2.5 bg-bg pt-3.5 pb-2.5">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-[1.75rem] leading-[1.1] font-bold tracking-[-0.01em]">{TITLES[tab]}</h1>
+        <h1 className="font-display text-[1.75rem] leading-[1.1] font-bold tracking-[-0.01em] break-words min-w-0">{title ?? TITLES[tab]}</h1>
         <div className="flex items-center gap-2.5">
           <span className="font-mono text-[0.78rem] font-medium tracking-[0.06em] whitespace-nowrap text-muted uppercase">
             {dateLine}
@@ -201,13 +265,16 @@ function ScreenHeader({
   );
 }
 
-function hrefFor(tab: Tab, picked: string[]) {
-  const path = TABS.find((t) => t.tab === tab)!.path;
+// A screen's address, keeping the category chips that are on (so they carry
+// across screens). `path` overrides the screen's own (a list's page).
+export function hrefFor(tab: Tab, picked: string[], path = PATHS[tab]) {
   const query = setCategoryParams(new URLSearchParams(), picked).toString();
   return query ? `${path}?${query}` : path;
 }
 
 function TabBar({ current, picked }: { current: Tab; picked: string[] }) {
+  // Done is opened from Today, so Today stays lit while you're there.
+  const lit = current === "done" ? "today" : current;
   return (
     <nav
       aria-label="Screens"
@@ -218,9 +285,9 @@ function TabBar({ current, picked }: { current: Tab; picked: string[] }) {
         <Link
           key={tab}
           href={hrefFor(tab, picked)}
-          aria-current={tab === current ? "page" : undefined}
+          aria-current={tab === lit ? "page" : undefined}
           className={`flex h-16 flex-col items-center justify-center gap-[3px] text-[0.74rem] ${
-            tab === current ? "font-bold text-accent" : "text-muted"
+            tab === lit ? "font-bold text-accent" : "text-muted"
           }`}
         >
           <span className="relative">

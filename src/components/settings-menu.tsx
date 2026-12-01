@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { signOut, signOutEverywhere } from "@/app/login/actions";
 import { clearSavedChat } from "./chat-store";
@@ -10,6 +10,7 @@ import { CategoriesRow, CategoriesScreen, useCategories } from "./categories-set
 import { NotificationsSection, turnOffNotificationsHere } from "./notifications-settings";
 import { isTimeWheelOpen } from "./time-wheel";
 import { useBackdropClose } from "./use-backdrop-close";
+import { reopened, useModalDialog } from "./use-modal-dialog";
 import { useSwipeToClose } from "./use-swipe-to-close";
 
 // The gear button in each screen's header, and the settings sheet it opens.
@@ -82,16 +83,17 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
     setView("settings");
   }
 
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
+  useModalDialog(dialogRef);
 
   return (
     <>
       <dialog
         ref={dialogRef}
         aria-labelledby="settings-title"
-        onClose={onClose}
+        onClose={(e) => {
+          if (reopened(e)) return;
+          onClose();
+        }}
         // Escape on Recently deleted or Categories goes back to Settings first.
         onCancel={(e) => {
           // Escape with a time wheel open only closes the wheel.
