@@ -1157,3 +1157,31 @@ Short entries, added as each new step is finished and committed.
   Claude's answer is correct. The sidebar (my account name and chat
   titles) was cropped off, and the image was shrunk with its hidden
   details removed.
+
+- **Dec 1 — Invite-only beta, part 1: a Create account page.** I wanted to
+  let two friends try the app, without opening it to everyone. There's now
+  a Create account page (linked from Sign in as "Been invited? Create
+  account"), but only emails on my invite list get an account; anyone else
+  sees a friendly "This app is invite-only for now" message.
+  - **Where the list lives:** not in the code, because the repository is
+    public. It's a private setting (`INVITED_EMAILS`) on Vercel and in my
+    computer's settings file, which never goes to GitHub.
+  - **Why sign-ups stay switched off in Supabase:** if I'd turned them on
+    and only checked the list inside the app, anyone could skip the app
+    and sign up directly with Supabase, since the key the app uses for that
+    is public. Instead, the app's server checks the list and then creates
+    the account itself with Supabase's secret key, which only the server
+    has (it's marked "server-only", so the build fails if browser code
+    ever tries to load it).
+  - **No confirmation email:** Supabase's built-in email only reaches
+    people on my Supabase team, so friends would never get the link. New
+    accounts start already confirmed. The trade-off: whoever signs up first
+    with an invited email gets it, which is fine for two people I'll tell
+    directly, and I can empty the list once they've joined.
+  - **My own account isn't affected:** signing in never looks at the list.
+  - **Checks:** `npm run check:invites` (20 free checks: spaces and capital
+    letters don't matter, near-miss emails are turned away, an empty list
+    lets nobody in, and the form checks). I passed 9 tests on my computer
+    with a made-up test email: turned away, wrong second password, created
+    and signed in, can't create it twice, the new account sees none of my
+    tasks, and my own login still works.

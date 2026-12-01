@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { announceSignedIn } from "@/components/signed-in";
@@ -56,6 +57,13 @@ export function LoginForm() {
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
+
+      <p className="mt-2 text-center text-[0.92rem] text-muted">
+        Been invited?{" "}
+        <Link href="/signup" className="font-bold text-accent underline-offset-2 hover:underline">
+          Create account
+        </Link>
+      </p>
     </form>
   );
 }

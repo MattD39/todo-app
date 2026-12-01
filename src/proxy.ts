@@ -10,7 +10,9 @@ import { supabaseConfig } from "@/lib/supabase/config";
 // /.well-known holds the public "where to sign in" details for Claude.
 // /api/push/run is the notification check: the timer has no login cookie, so
 // the page checks its own secret key instead (src/app/api/push/run/route.ts).
-const PUBLIC_PATHS = ["/login", "/api/mcp", "/.well-known", "/api/push/run"];
+// /signup is "Create account"; only emails on the invite list get an account
+// (src/app/signup/actions.ts).
+const PUBLIC_PATHS = ["/login", "/signup", "/api/mcp", "/.well-known", "/api/push/run"];
 
 // Runs before every page request. Two jobs:
 // 1. Keep the Supabase login fresh. Login tokens expire after about an hour; this
@@ -69,7 +71,7 @@ export async function proxy(request: NextRequest) {
     const to = next && next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login";
     return redirectKeepingCookies(request, response, to);
   }
-  if (signedIn && path === "/login") {
+  if (signedIn && (path === "/login" || path === "/signup")) {
     return redirectKeepingCookies(request, response, safeNext(request.nextUrl.searchParams.get("next")) ?? "/");
   }
   return response;
