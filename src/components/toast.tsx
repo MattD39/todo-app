@@ -4,9 +4,9 @@ import { createContext, use, useCallback, useRef, useState } from "react";
 
 // The short message at the bottom of the screen ("Task deleted", "Deleted
 // Groceries · Undo"). The task screens get it from TaskEditorProvider; the
-// Lists screens from ListsToastProvider (src/app/lists/layout.tsx), which
-// stays put while you move between Lists and a list, so "Deleted Groceries ·
-// Undo" still shows after leaving the deleted list.
+// Lists screens from ListsFrame (src/components/lists-frame.tsx, in the Lists
+// layout), which stays put while you move between Lists and a list, so
+// "Deleted Groceries · Undo" still shows after leaving the deleted list.
 
 // A toast can carry one button, e.g. Undo.
 export type ToastAction = { label: string; onClick: () => void };
@@ -36,13 +36,24 @@ export function useToastState() {
   return { current, show, hide };
 }
 
-// The toast itself.
-export function ToastBubble({ current, hide }: { current: Toast | null; hide: () => void }) {
+// The toast itself. `placement`: where it sits; by default fixed above the
+// tab bar and the Add task button. The Lists screens put it inside their own
+// box instead, so it can sit above the iPhone keyboard (lists-frame.tsx).
+const DEFAULT_PLACEMENT = "fixed bottom-[calc(64px+86px+env(safe-area-inset-bottom,0px))]";
+export function ToastBubble({
+  current,
+  hide,
+  placement = DEFAULT_PLACEMENT,
+}: {
+  current: Toast | null;
+  hide: () => void;
+  placement?: string;
+}) {
   return (
     // aria-live: screen readers announce the message when it appears.
     <div role="status" aria-live="polite">
       {current && (
-        <div className="fixed bottom-[calc(64px+86px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex w-max max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-center text-[0.9rem] text-bg">
+        <div className={`${placement} left-1/2 z-30 flex w-max max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-center text-[0.9rem] text-bg`}>
           <span>{current.message}</span>
           {current.action && (
             <button
@@ -64,13 +75,3 @@ export function ToastBubble({ current, hide }: { current: Toast | null; hide: ()
   );
 }
 
-// A toast for screens without the task editor (Lists).
-export function ToastProvider({ children }: { children: React.ReactNode }) {
-  const { current, show, hide } = useToastState();
-  return (
-    <ShowToast value={show}>
-      {children}
-      <ToastBubble current={current} hide={hide} />
-    </ShowToast>
-  );
-}

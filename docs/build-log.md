@@ -1313,3 +1313,45 @@ Short entries, added as each new step is finished and committed.
     pop-up fix (Back while a box is open, Undo then reopening, and Escape on
     Settings, Empty bin, Clear chat and the task sheet), plus 4 for the
     auto-focus.
+
+- **Dec 1 — Lists live (milestone 1): iPhone tests.** I pushed 2a–2c
+  together and passed all 16 iPhone tests on the live site in the
+  home-screen app (tabs and "See done tasks", opening a list with no
+  keyboard popping up, adding several items in a row with the keyboard
+  staying up, the glow above the keyboard, "already on the list", tap to
+  tick, scrolling never ticking, swipe to delete, Untick all and Clear
+  ticked with Undo, the Delete box after going back, and Safari), except
+  for one keyboard problem, fixed in the next entry.
+
+- **Dec 1 — Lists: fixing the iPhone keyboard.** With the keyboard up,
+  scrolling a list made the tab bar float up mid-screen (with a blank strip
+  under it), the pinned Add box slid off the top, and a list only a little
+  taller than the screen scrolled in jerks.
+  - **The cause:** on iPhone the keyboard slides over the page without
+    making it smaller, and while it's up the phone slides your view up and
+    down over the page. The tab bar and the pinned top are attached to the
+    page's full-height frame, not to what you can see, so they ended up in
+    the wrong place. The jerky scrolling was the page scrolling and the view
+    sliding, fighting each other.
+  - **The fix, borrowed from Chat** (which had the same problem earlier):
+    the Lists screens now sit in a box sized to exactly the part of the
+    screen you can see, above the keyboard, and the list scrolls inside it,
+    so there's only one thing that scrolls. The tab bar hides while the
+    keyboard is up. Chat's code for this moved, unchanged, into one shared
+    piece that Chat and Lists both use. Knock-on fixes: the message at the
+    bottom ("Deleted Milk · Undo") sits just above the keyboard while typing;
+    the glow after adding scrolls the list box instead of the page; and each
+    list opens at the top, since they now share one scrolling box.
+  - **A bug on the way:** the "open at the top" code read the page's address
+    in the Lists layout. A list's address includes its id, which is only
+    known when someone opens it, so Next.js could no longer prepare that
+    layout ahead of time and stopped with "usePathname() outside of
+    Suspense". The fix: that small piece now lives on its own inside a
+    "this bit can wait" boundary (Suspense), so the rest of the layout is
+    still prepared ahead of time. I checked every other place that reads
+    the address (Chat, the task screens' category chips, the sign-in page);
+    they were already fine.
+  - **Tested:** 11 computer tests (scrolling with the pinned top, opening
+    at the top, the glow, messages above the tab bar, Undo, pop-ups, Chat and
+    the task screens unchanged), re-checked after the Suspense fix, and the
+    full production build passes. iPhone tests come after pushing.

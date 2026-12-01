@@ -175,6 +175,16 @@ html[data-keyboard="open"] [data-tab-bar] {
   display: none;
 }
 
+/* The message at the bottom on the Lists screens (lists-frame.tsx): inside
+   the box that matches the visible screen, just above the tab bar, or just
+   above the iPhone keyboard while you're typing (the tab bar is hidden then). */
+.lists-toast {
+  bottom: calc(4rem + 16px + env(safe-area-inset-bottom, 0px));
+}
+html[data-keyboard="open"] .lists-toast {
+  bottom: 16px;
+}
+
 /* Microsoft Edge adds its own "show password" eye inside password boxes.
    Ours (src/components/password-field.tsx) already does that, so hide
    Edge's to avoid two eyes side by side. */

@@ -99,10 +99,16 @@ function typingSomewhere(): boolean {
   return el instanceof HTMLElement && el.matches("input, textarea, select, [contenteditable]");
 }
 
+// The free space is what you can see below the sticky header and above the
+// tab bar. On the Lists screens the list scrolls inside its own box (marked
+// data-scroll-frame, see lists-frame.tsx), sized to the visible screen, so
+// that box is scrolled instead of the page.
 function scrollIntoFreeSpace(row: HTMLElement) {
+  const frame = row.closest<HTMLElement>("[data-scroll-frame]");
   const view = window.visualViewport;
-  const viewTop = view?.offsetTop ?? 0;
-  const viewBottom = viewTop + (view?.height ?? window.innerHeight);
+  const frameRect = frame?.getBoundingClientRect();
+  const viewTop = frameRect?.top ?? view?.offsetTop ?? 0;
+  const viewBottom = frameRect?.bottom ?? viewTop + (view?.height ?? window.innerHeight);
   // The free space: below the sticky header, above the tab bar.
   // (The ones on this screen: screens you've left can stay in the page, hidden.)
   const header = row.closest("main")?.querySelector("header")?.getBoundingClientRect();
@@ -114,7 +120,7 @@ function scrollIntoFreeSpace(row: HTMLElement) {
   if (rect.top >= top && rect.bottom <= bottom) return; // already in view
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollBy({
+  (frame ?? window).scrollBy({
     top: (rect.top + rect.bottom) / 2 - (top + bottom) / 2,
     behavior: reduceMotion ? "instant" : "smooth",
   });
