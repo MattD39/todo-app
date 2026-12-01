@@ -182,3 +182,33 @@ model SentNotification {
 
   @@unique([userId, key])
 }
+
+// Lists (Feature 2): things that aren't tasks, like a grocery or packing
+// list. No dates, so they never show on Today, Upcoming or Calendar.
+// One row per list. Names are unique per person (exact spelling); the app
+// also catches near-copies like "grocery" vs "Groceries".
+model List {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  name      String
+  createdAt DateTime   @default(now()) @db.Timestamptz
+  items     ListItem[]
+
+  @@unique([userId, name])
+}
+
+// One row per thing on a list. No userId of its own: it belongs to whoever
+// owns its list (like a task's steps), and deleting a list deletes its items.
+model ListItem {
+  id       String    @id @default(uuid()) @db.Uuid
+  listId   String    @db.Uuid
+  list     List      @relation(fields: [listId], references: [id], onDelete: Cascade)
+  text     String
+  // When it was put on the list, or put back by adding it again while
+  // ticked. Not-ticked items show in this order.
+  addedAt  DateTime  @default(now()) @db.Timestamptz
+  // When it was ticked; empty = not ticked. Ticked items sit at the bottom.
+  tickedAt DateTime? @db.Timestamptz
+
+  @@index([listId, addedAt])
+}

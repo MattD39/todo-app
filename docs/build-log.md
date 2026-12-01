@@ -1209,3 +1209,24 @@ Short entries, added as each new step is finished and committed.
     front: Lists replaces the Done tab, and Done moves to a link at the
     bottom of Today. Lists won't work without signal at first: making the
     app work offline is a bigger project, noted as a possible later feature.
+
+- **Dec 1 — Lists, part 1 (2a): the database.** Two new tables: one for
+  lists (like "Groceries" or "Packing") and one for the things on them.
+  Items have no dates, so they'll never show on Today, Upcoming or
+  Calendar. An item is "ticked" by noting when it was ticked, and deleting
+  a list deletes its items.
+  - **Same privacy as tasks:** the database itself only lets the app reach
+    the signed-in person's own lists, even if the app forgot to ask "whose
+    lists?". Items belong to whoever owns their list (like a task's steps),
+    so nobody can add to, or move an item onto, someone else's list. The
+    public web API can't see either table. Empty or over-long names and
+    items are refused by the database too (40 characters for a list name,
+    200 for an item, the same as categories and task titles).
+  - **Safe for the live site:** only two new, empty tables were added and
+    nothing existing changed, so the live app (and my beta testers) noticed
+    nothing. Not pushed yet: Lists goes live once you can actually use it.
+  - **Tests:** the privacy tests grew from 18 to 21 (someone else's lists
+    stay invisible and untouchable; you can't add to their lists or hand
+    yours over; you can make, rename, tick and delete your own, within the
+    limits), and the existing "sees nothing" and "public API is locked"
+    tests now cover lists too. All 21 pass.

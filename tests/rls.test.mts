@@ -85,10 +85,12 @@ async function countAll() {
     pushDevices: await count(`SELECT 1 FROM "PushDevice"`),
     notificationSettings: await count(`SELECT 1 FROM "NotificationSettings"`),
     sentNotifications: await count(`SELECT 1 FROM "SentNotification"`),
+    lists: await count(`SELECT 1 FROM "List"`),
+    listItems: await count(`SELECT 1 FROM "ListItem"`),
   };
 }
 
-const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0, pushDevices: 0, notificationSettings: 0, sentNotifications: 0 };
+const NOTHING = { tasks: 0, steps: 0, completions: 0, categories: 0, claudeUsage: 0, recentlyDeleted: 0, pushDevices: 0, notificationSettings: 0, sentNotifications: 0, lists: 0, listItems: 0 };
 
 // The database must refuse this statement (by default: because of the row
 // rules). A savepoint keeps the refusal from spoiling the rest of the transaction.
@@ -469,6 +471,119 @@ test("you can record and remove your own sent labels, once each, but not edit or
   });
 });
 
+// ─── Lists (Feature 2, step 2a) ──────────────────────────────────────────────
+
+// Creates a list with one item owned by OTHER_USER. Returns both ids.
+async function createOtherUsersList(): Promise<{ listId: string; itemId: string }> {
+  await actAsOwner();
+  const list = await client.query(
+    `INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, 'Their groceries') RETURNING id`,
+    [OTHER_USER],
+  );
+  const listId: string = list.rows[0].id;
+  const item = await client.query(
+    `INSERT INTO "ListItem" (id, "listId", text) VALUES (gen_random_uuid(), $1, 'Their milk') RETURNING id`,
+    [listId],
+  );
+  return { listId, itemId: item.rows[0].id };
+}
+
+test("another user's lists and items stay invisible, and you can't change or delete them", async () => {
+  await inThrowawayTransaction(async () => {
+    const { listId, itemId } = await createOtherUsersList();
+
+    await actAs(you);
+    assert.equal(await count(`SELECT 1 FROM "List" WHERE id = $1`, [listId]), 0, "their list");
+    assert.equal(await count(`SELECT 1 FROM "ListItem" WHERE id = $1`, [itemId]), 0, "their item");
+    assert.equal(await count(`SELECT 1 FROM "List" WHERE "userId" = $1`, [OTHER_USER]), 0, "any of their lists");
+
+    const renamed = await client.query(`UPDATE "List" SET name = 'changed' WHERE id = $1`, [listId]);
+    const ticked = await client.query(`UPDATE "ListItem" SET "tickedAt" = now() WHERE id = $1`, [itemId]);
+    const itemDeleted = await client.query(`DELETE FROM "ListItem" WHERE id = $1`, [itemId]);
+    const listDeleted = await client.query(`DELETE FROM "List" WHERE id = $1`, [listId]);
+    assert.equal(renamed.rowCount, 0, "rename");
+    assert.equal(ticked.rowCount, 0, "tick");
+    assert.equal(itemDeleted.rowCount, 0, "delete item");
+    assert.equal(listDeleted.rowCount, 0, "delete list");
+
+    // And the other way round: they see their own list and item, nothing of yours.
+    await actAs(OTHER_USER);
+    assert.equal(await count(`SELECT 1 FROM "List"`), 1, "they see only their list");
+    assert.equal(await count(`SELECT 1 FROM "ListItem"`), 1, "they see only their item");
+
+    await actAsOwner();
+    const { rows } = await client.query(
+      `SELECT l.name, i."tickedAt" FROM "List" l JOIN "ListItem" i ON i."listId" = l.id WHERE l.id = $1`,
+      [listId],
+    );
+    assert.equal(rows[0]?.name, "Their groceries", "their list is untouched");
+    assert.equal(rows[0]?.tickedAt, null, "their item is still not ticked");
+  });
+});
+
+test("you can't make lists for another user, add to their list, or move yours to them", async () => {
+  await inThrowawayTransaction(async () => {
+    const { listId: theirList } = await createOtherUsersList();
+
+    await actAs(you);
+    await assertRefused(`INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, 'sneaky')`, [
+      OTHER_USER,
+    ]);
+    await assertRefused(`INSERT INTO "ListItem" (id, "listId", text) VALUES (gen_random_uuid(), $1, 'sneaky')`, [
+      theirList,
+    ]);
+
+    // Your own list and item, then try to hand them over.
+    const mine = await client.query(
+      `INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, 'My test list') RETURNING id`,
+      [you],
+    );
+    const myList: string = mine.rows[0].id;
+    await client.query(`INSERT INTO "ListItem" (id, "listId", text) VALUES (gen_random_uuid(), $1, 'My item')`, [
+      myList,
+    ]);
+    await assertRefused(`UPDATE "List" SET "userId" = $1 WHERE id = $2`, [OTHER_USER, myList]);
+    await assertRefused(`UPDATE "ListItem" SET "listId" = $1 WHERE "listId" = $2`, [theirList, myList]);
+  });
+});
+
+test("you can make, rename, tick and delete your own lists and items, within the size limits", async () => {
+  await inThrowawayTransaction(async () => {
+    await actAs(you);
+    const list = await client.query(
+      `INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, 'My test list') RETURNING id`,
+      [you],
+    );
+    const listId: string = list.rows[0].id;
+    const item = await client.query(
+      `INSERT INTO "ListItem" (id, "listId", text) VALUES (gen_random_uuid(), $1, 'Milk') RETURNING id`,
+      [listId],
+    );
+    const itemId: string = item.rows[0].id;
+
+    assert.equal((await client.query(`UPDATE "List" SET name = 'Renamed' WHERE id = $1`, [listId])).rowCount, 1);
+    assert.equal((await client.query(`UPDATE "ListItem" SET "tickedAt" = now() WHERE id = $1`, [itemId])).rowCount, 1);
+    assert.equal((await client.query(`UPDATE "ListItem" SET "tickedAt" = null WHERE id = $1`, [itemId])).rowCount, 1);
+
+    // The same name twice isn't allowed (exact spelling; the app catches near-copies).
+    await assertRefused(
+      `INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, 'Renamed')`,
+      [you],
+      /unique/,
+    );
+    // Empty or too long is refused.
+    await assertRefused(`INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, '   ')`, [you], /List_name_length/);
+    await assertRefused(`UPDATE "List" SET name = repeat('x', 41) WHERE id = $1`, [listId], /List_name_length/);
+    await assertRefused(`INSERT INTO "ListItem" (id, "listId", text) VALUES (gen_random_uuid(), $1, '')`, [listId], /ListItem_text_length/);
+    await assertRefused(`UPDATE "ListItem" SET text = repeat('x', 201) WHERE id = $1`, [itemId], /ListItem_text_length/);
+
+    // Deleting the list takes its items with it.
+    assert.equal((await client.query(`DELETE FROM "List" WHERE id = $1`, [listId])).rowCount, 1);
+    await actAsOwner();
+    assert.equal(await count(`SELECT 1 FROM "ListItem" WHERE id = $1`, [itemId]), 0, "its item went too");
+  });
+});
+
 test("the switch to app_user ends with the transaction", async () => {
   await inThrowawayTransaction(async () => {
     await actAs(NOBODY);
@@ -482,7 +597,7 @@ test("the public web API (Supabase Data API) is still locked", async () => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   assert.ok(url && key, "Supabase URL or publishable key is missing from .env.local");
-  for (const table of ["Task", "Subtask", "TaskCompletion", "Category", "ClaudeUsage", "RecentlyDeleted"]) {
+  for (const table of ["Task", "Subtask", "TaskCompletion", "Category", "ClaudeUsage", "RecentlyDeleted", "List", "ListItem"]) {
     const response: Response = await fetch(`${url}/rest/v1/${table}?select=*`, { headers: { apikey: key } });
     assert.equal(response.status, 401, table);
   }
