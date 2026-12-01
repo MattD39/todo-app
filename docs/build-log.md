@@ -1186,7 +1186,7 @@ Short entries, added as each new step is finished and committed.
     and signed in, can't create it twice, the new account sees none of my
     tasks, and my own login still works.
 
-- **Dec 2 — Show/hide password eye (1a).** Every password box (Sign in,
+- **Dec 1 — Show/hide password eye (1a).** Every password box (Sign in,
   both boxes on Create account, and the "Sign in again" box) now has an
   eye at its right edge: tap to see what you typed, tap again to hide it.
   - **Kept safe for iPhone autofill and "Save password?":** the hints
@@ -1201,7 +1201,10 @@ Short entries, added as each new step is finished and committed.
   - **Tested:** 11 computer tests passed (show/hide, typing on after
     tapping, long passwords don't run under the eye, signing in with the
     password showing, wrong password, both Create account boxes, the
-    "Sign in again" box, dark mode). iPhone tests come after pushing.
+    "Sign in again" box, dark mode).
+  - **iPhone (1b):** all 10 tests passed: Face ID autofill in the home-screen
+    app and in Safari, the eye and keyboard behave, signing in with the
+    password showing works, and Safari's Strong Password label isn't covered.
   - **Next:** Lists (a grocery-style list that isn't tasks). Decided up
     front: Lists replaces the Done tab, and Done moves to a link at the
     bottom of Today. Lists won't work without signal at first: making the
