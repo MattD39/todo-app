@@ -1355,3 +1355,26 @@ Short entries, added as each new step is finished and committed.
     at the top, the glow, messages above the tab bar, Undo, pop-ups, Chat and
     the task screens unchanged), re-checked after the Suspense fix, and the
     full production build passes. iPhone tests come after pushing.
+  - **iPhone:** all 12 tests passed (no floating tab bar, the Add box stays
+    at the top, smooth scrolling on a barely-scrollable list, messages and
+    the glow above the keyboard, Chat and the task screens unchanged).
+
+- **Dec 1 — Keyboard up: drags only move what can scroll.** With the
+  keyboard up, dragging a short chat (or a short list) was jumpy, with a
+  thin scrollbar on the right although there was nothing to scroll. It had
+  been there since Chat got its screen-sized box on Nov 27; it only shows
+  with a short chat and the keyboard open.
+  - **The cause:** with the keyboard up, the iPhone treats the page as taller
+    than what you can see and lets you slide your view over the part the
+    keyboard covers. A long chat catches the drag and scrolls; a short one
+    has nothing to scroll, so the drag fell through to the page, the page
+    slid, the box chased it, and it felt jumpy. The scrollbar was the
+    phone's indicator for that sliding.
+  - **The fix, in the shared piece (so Chat and Lists both get it):** while
+    the keyboard is up, a drag may only move something that can still
+    scroll that way. A short chat or list doesn't move at all, and neither
+    does a long one dragged past its top or bottom edge. Only drags are
+    stopped, never taps, so Send, the tabs and ticking still work. Drags that
+    start in a text box (placing the cursor, selecting text), sideways swipes
+    (to delete an item) and pinches are left alone. With the keyboard down,
+    nothing changes.

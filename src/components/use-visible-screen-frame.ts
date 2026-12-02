@@ -16,6 +16,11 @@ import { useEffect, type RefObject } from "react";
 //
 // While the keyboard is up, <html data-keyboard="open"> is set, which hides
 // the tab bar and moves the message at the bottom (see globals.css).
+//
+// Also while the keyboard is up, a drag may only move something that can
+// actually scroll (see lockDragsToScrollAreas below). Otherwise the phone
+// slides your view over the part the keyboard covers, the box chases it, and
+// dragging feels jumpy (found Dec 1 with a short chat and a short list).
 export function useVisibleScreenFrame(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const view = window.visualViewport;
@@ -29,13 +34,24 @@ export function useVisibleScreenFrame(ref: RefObject<HTMLElement | null>) {
     // with the keyboard, so the difference is always about 0.
     let fullHeight = 0;
     let lastWidth = 0;
+    let unlockDrags: (() => void) | null = null;
+    const setKeyboard = (open: boolean) => {
+      if (open) {
+        root.dataset.keyboard = "open";
+        unlockDrags ??= lockDragsToScrollAreas();
+      } else {
+        delete root.dataset.keyboard;
+        unlockDrags?.();
+        unlockDrags = null;
+      }
+    };
 
     const fit = () => {
       // Pinch-zoomed in: leave the normal full-screen size alone.
       if (Math.abs(view.scale - 1) > 0.01) {
         el.style.height = "";
         el.style.top = "";
-        delete root.dataset.keyboard;
+        setKeyboard(false);
         return;
       }
       if (view.width !== lastWidth) {
@@ -51,8 +67,7 @@ export function useVisibleScreenFrame(ref: RefObject<HTMLElement | null>) {
       el.style.top = `${view.offsetTop}px`;
 
       // Over 100px shorter than usual means a keyboard (not just a toolbar).
-      if (fullHeight - view.height > 100) root.dataset.keyboard = "open";
-      else delete root.dataset.keyboard;
+      setKeyboard(fullHeight - view.height > 100);
     };
 
     fit();
@@ -63,7 +78,69 @@ export function useVisibleScreenFrame(ref: RefObject<HTMLElement | null>) {
       view.removeEventListener("scroll", fit);
       el.style.height = "";
       el.style.top = "";
-      delete root.dataset.keyboard;
+      setKeyboard(false);
     };
   }, [ref]);
+}
+
+// While the keyboard is up: a finger drag may only move something that can
+// still scroll that way (a long chat's messages, a long list, a sheet). A
+// drag anywhere else, or past the top or bottom edge of a scroll area, is
+// stopped, so the page itself never slides. Only drags: taps (Send, the tabs,
+// ticking an item) never move, so they're untouched. Left alone too: drags
+// that start in a text box (placing the cursor, selecting text), sideways
+// drags (swiping an item to delete it), and two-finger pinches.
+// Returns a function that removes the lock.
+function lockDragsToScrollAreas(): () => void {
+  let lastY = 0;
+  let sideways: boolean | null = null; // decided on the first move of each drag
+  let startX = 0;
+  let startY = 0;
+
+  const onStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    startX = lastX(e);
+    startY = lastY = e.touches[0].clientY;
+    sideways = null;
+  };
+
+  const onMove = (e: TouchEvent) => {
+    if (e.touches.length !== 1 || !e.cancelable) return; // pinch, or already scrolling
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest("input, textarea, select, [contenteditable]")) return;
+    const y = e.touches[0].clientY;
+    const dy = y - lastY;
+    lastY = y;
+    if (sideways === null) sideways = Math.abs(lastX(e) - startX) > Math.abs(y - startY);
+    if (sideways) return;
+    if (dy === 0) return;
+    if (!canScroll(target, dy)) e.preventDefault();
+  };
+
+  // passive: false, so the move can be stopped.
+  document.addEventListener("touchstart", onStart, { passive: true });
+  document.addEventListener("touchmove", onMove, { passive: false });
+  return () => {
+    document.removeEventListener("touchstart", onStart);
+    document.removeEventListener("touchmove", onMove);
+  };
+}
+
+function lastX(e: TouchEvent) {
+  return e.touches[0].clientX;
+}
+
+// Is there something under the finger that can still scroll for this drag?
+// Finger moving down (dy > 0) shows what's above, so it needs room above;
+// moving up needs room below.
+function canScroll(from: Element | null, dy: number): boolean {
+  for (let el = from; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    if (!(el instanceof HTMLElement) || el.scrollHeight <= el.clientHeight + 1) continue;
+    const overflow = getComputedStyle(el).overflowY;
+    if (overflow !== "auto" && overflow !== "scroll") continue;
+    const roomAbove = el.scrollTop > 0;
+    const roomBelow = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    if (dy > 0 ? roomAbove : roomBelow) return true;
+  }
+  return false;
 }
