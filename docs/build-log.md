@@ -1409,3 +1409,5 @@ Short entries, added as each new step is finished and committed.
   - **New working rule (in CLAUDE.md):** test lists stay short: only what the
     change touched plus one nearby check, grouped, about 3–5 iPhone tests
     and 1–2 computer checks.
+  - **Tested:** the computer check and 4 iPhone tests passed; the bottom
+    space looks right everywhere, keyboard up and down.
