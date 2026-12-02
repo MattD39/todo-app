@@ -172,6 +172,64 @@ console.log("\nPart 1b: Lists in what Claude sees (no Claude)\n");
   );
 }
 
+// Step 2d-2: adding to lists and making lists (the app's own checks).
+{
+  const myLists = [
+    {
+      name: "Groceries",
+      items: [
+        { text: "Milk", tickedAt: null },
+        { text: "Eggs", tickedAt: "2026-12-01T12:00:00.000Z" },
+      ],
+    },
+  ];
+  const call = (name: string, input: object) => ({ type: "tool_use", id: "t", name, input }) as never;
+  const run = (queue: ChatChange[], name: string, input: object) =>
+    ai.queueChange(call(name, input), labels, queue, undefined, [], undefined, undefined, myLists);
+
+  const q: ChatChange[] = [];
+  const added = run(q, "add_list_items", { list: "grocery", items: ["bread", "2 x butter"] });
+  check(
+    "items go on the list found by a near name ('grocery' → Groceries)",
+    q.length === 2 && q.every((c) => c.kind === "add-item" && c.list === "Groceries"),
+    JSON.stringify(q),
+  );
+  check("…and Claude is told they're queued", added.ok && /Queued/.test(added.message), added.message);
+
+  const q2: ChatChange[] = [];
+  const dup = run(q2, "add_list_items", { list: "Groceries", items: ["milk"] });
+  check("an item already there and not ticked is skipped, and Claude is told", q2.length === 0 && /already on Groceries/.test(dup.message), dup.message);
+
+  const q3: ChatChange[] = [];
+  run(q3, "add_list_items", { list: "Groceries", items: ["egg"] });
+  check(
+    "a ticked item ('egg' = Eggs) is queued to be put back",
+    q3.length === 1 && q3[0].kind === "add-item" && q3[0].summary === "“Eggs” is back on Groceries",
+    JSON.stringify(q3),
+  );
+
+  const q4: ChatChange[] = [];
+  const none = run(q4, "add_list_items", { list: "Packing", items: ["sunscreen"] });
+  check("a list they don't have isn't made, and Claude is told to ask", q4.length === 0 && /no list called/.test(none.message), none.message);
+
+  const q5: ChatChange[] = [];
+  const copy = run(q5, "create_list", { name: "grocery" });
+  check("create_list with a near-copy name makes no copy", q5.length === 0 && /already has a list called “Groceries”/.test(copy.message), copy.message);
+
+  const q6: ChatChange[] = [];
+  run(q6, "create_list", { name: "Packing" });
+  run(q6, "add_list_items", { list: "packing", items: ["sunscreen"] });
+  check(
+    "a new list queued in the same reply can be added to",
+    q6.length === 2 && q6[0].kind === "create-list" && q6[1].kind === "add-item" && q6[1].list === "Packing",
+    JSON.stringify(q6),
+  );
+
+  const q7: ChatChange[] = [];
+  run(q7, "add_list_items", { list: "Groceries", items: Array.from({ length: 12 }, (_, i) => `thing ${i + 1}`) });
+  check("12 items in one message: only 10 are queued (the change limit)", q7.length === 10, `queued ${q7.length}`);
+}
+
 // `npm run check:chat-tools -- --free`: only the free parts above, no Claude.
 if (process.argv.includes("--free")) {
   console.log(failures === 0 ? "\nAll free checks passed (Claude parts skipped)." : `\n${failures} check(s) failed.`);

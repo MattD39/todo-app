@@ -1423,3 +1423,23 @@ Short entries, added as each new step is finished and committed.
   it clearly fits (asks when unsure; a date or time means a task), makes a
   list only when asked (reusing a near-same name), ticks items, never
   deletes, with the same limits and Undo as task changes.
+
+- **Dec 2 — Lists in Chat, part 2 (2d-2): adding items and making lists.**
+  Chat can now add items to a list I name ("add bread and eggs to my grocery
+  list"; "grocery" finds Groceries), and make a new list, but only when I ask
+  for one.
+  - **Same rules as the Add box:** an item that's there but ticked is put
+    back ("“Eggs” is back on Groceries"); one that's there and not ticked is
+    skipped and Chat says so; plurals and capitals don't matter. Each item
+    counts as one change, so it's the same 10-per-message limit as tasks.
+  - **No copies:** asking for a list with nearly the same name as one I have
+    ("grocery") makes no new list; Chat uses the existing one. Asking to add
+    to a list I don't have makes Chat ask whether to create it first.
+  - **Undo and Undo all:** an added item is removed; a "back on" item is
+    ticked again as it was; a new list's own Undo only removes it while it's
+    still empty (so nothing added since is lost), and Undo all removes the
+    items first, then the list. Chat still can't delete anything itself.
+  - **Checks:** 8 new free checks (near names, "already there", "back on",
+    unknown lists, no copies, a list made in the same reply, the 10-change
+    limit); 20 free Chat checks pass. I passed all 3 computer tests. Ticking
+    from Chat comes next; the paid check runs once at the end of 2d.

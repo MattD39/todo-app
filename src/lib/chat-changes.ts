@@ -17,6 +17,16 @@ import {
   type TaskChanges,
   type TaskDTO,
 } from "./tasks";
+import {
+  addItem,
+  createList,
+  deleteItem,
+  deleteListIfEmpty,
+  listLists,
+  ListError,
+  retickItems,
+} from "./lists";
+import { checkItemText, checkListName, cleanItemText, cleanListName, findSimilarList } from "./list-rules";
 
 // Changes Claude asks for in the Chat tab (add a task, change one, tick one
 // off). Claude never touches the database: while it writes its reply, each
@@ -42,7 +52,12 @@ export type ChatChange =
   | { kind: "complete"; taskId: string; summary: string }
   // Put a category on the saved list (save_category, step g4): only after the
   // user says yes to "Save it to your list?".
-  | { kind: "save-category"; name: string; summary: string };
+  | { kind: "save-category"; name: string; summary: string }
+  // Lists (step 2d-2). An item goes on a list by name (found the same way as
+  // the Add box: capitals, spaces and simple plurals don't matter). A list is
+  // made only when the user asks (create_list).
+  | { kind: "add-item"; list: string; text: string; summary: string }
+  | { kind: "create-list"; name: string; summary: string };
 
 export type AddFields = {
   title: string;
@@ -60,7 +75,10 @@ export type ChangeUndo =
   | { kind: "restore"; taskId: string; changes: TaskChanges } // a changed task: old values
   | { kind: "untick"; taskId: string } // a one-off task that was ticked off
   | { kind: "undo-tick"; completionId: string } // one round of a repeating task
-  | { kind: "unsave-category"; name: string; remove: boolean }; // take it off the saved list again
+  | { kind: "unsave-category"; name: string; remove: boolean } // take it off the saved list again
+  | { kind: "remove-item"; itemId: string } // an item added to a list: take it off again
+  | { kind: "retick-item"; listId: string; itemId: string; tickedAt: string } // put back on a list: tick it again
+  | { kind: "remove-list"; listId: string }; // a list Chat made: remove it (only while empty)
 
 export type ChangeResult =
   | { ok: true; summary: string; undo: ChangeUndo }
@@ -85,6 +103,18 @@ export function describeUpdate(task: TaskDTO, changes: TaskChanges): string {
   if (changes.category !== undefined) what.push(changes.category ? `category “${changes.category}”` : "no category");
   if (changes.repeat !== undefined) what.push(changes.repeat ? `repeats ${changes.repeat}` : "doesn't repeat");
   return `Change “${task.title}”: ${what.join(", ")}`;
+}
+
+export function describeAddItem(list: string, text: string): string {
+  return `Add “${text}” to ${list}`;
+}
+
+export function describeBackOn(list: string, text: string): string {
+  return `“${text}” is back on ${list}`;
+}
+
+export function describeCreateList(name: string): string {
+  return `New list “${name}”`;
 }
 
 export function describeSave(name: string): string {
@@ -173,6 +203,15 @@ export function cleanChanges(input: unknown): ChatChange[] | null {
       const name = cleanCategory(value.name);
       if (!name) return null;
       changes.push({ kind: "save-category", name, summary: describeSave(name) });
+    } else if (value.kind === "add-item") {
+      const list = cleanListName(typeof value.list === "string" ? value.list : "");
+      const text = cleanItemText(typeof value.text === "string" ? value.text : "");
+      if (checkListName(list) || checkItemText(text)) return null;
+      changes.push({ kind: "add-item", list, text, summary: describeAddItem(list, text) });
+    } else if (value.kind === "create-list") {
+      const name = cleanListName(typeof value.name === "string" ? value.name : "");
+      if (checkListName(name)) return null;
+      changes.push({ kind: "create-list", name, summary: describeCreateList(name) });
     } else {
       return null;
     }
@@ -200,8 +239,36 @@ export async function applyChanges(changes: ChatChange[]): Promise<ChangeResult[
 
 async function applyOne(change: ChatChange, addedAt: Date): Promise<ChangeResult> {
   let summary =
-    change.kind === "add" ? describeAdd(change.task) : change.kind === "save-category" ? change.summary : "Change a task";
+    change.kind === "add"
+      ? describeAdd(change.task)
+      : change.kind === "save-category" || change.kind === "add-item" || change.kind === "create-list"
+        ? change.summary
+        : "Change a task";
   try {
+    if (change.kind === "create-list") {
+      // createList refuses a name like one you already have ("grocery" vs
+      // "Groceries"); Chat is told about those before it gets this far.
+      const made = await createList(change.name);
+      summary = describeCreateList(made.name);
+      return { ok: true, summary, undo: { kind: "remove-list", listId: made.id } };
+    }
+    if (change.kind === "add-item") {
+      // Found by name, the same way the app finds near-copies, so a list made
+      // earlier in this same reply is found too.
+      const list = findSimilarList(change.list, await listLists());
+      if (!list) throw new ListError(`There's no list called ${change.list}.`);
+      const added = await addItem(list.id, change.text);
+      if (added.kind === "already") throw new ListError(`It's already on ${list.name}.`);
+      if (added.kind === "unticked") {
+        summary = describeBackOn(list.name, added.item.text);
+        const undo: ChangeUndo = added.wasTickedAt
+          ? { kind: "retick-item", listId: list.id, itemId: added.item.id, tickedAt: added.wasTickedAt }
+          : { kind: "remove-item", itemId: added.item.id };
+        return { ok: true, summary, undo };
+      }
+      summary = describeAddItem(list.name, added.item.text);
+      return { ok: true, summary, undo: { kind: "remove-item", itemId: added.item.id } };
+    }
     if (change.kind === "save-category") {
       const saved = await saveCategory(change.name);
       summary = describeSave(saved.name); // with its capitals as saved
@@ -232,7 +299,7 @@ async function applyOne(change: ChatChange, addedAt: Date): Promise<ChangeResult
   } catch (error) {
     // An expired login "throws" a redirect to /login; let Next.js carry it out.
     unstable_rethrow(error);
-    if (error instanceof TaskError) return { ok: false, summary, error: error.message };
+    if (error instanceof TaskError || error instanceof ListError) return { ok: false, summary, error: error.message };
     console.error("Chat change failed", error);
     return { ok: false, summary, error: "Something went wrong saving this change." };
   }
@@ -262,6 +329,17 @@ export function cleanUndos(input: unknown): ChangeUndo[] | null {
       const name = cleanCategory(value.name);
       if (!name) return null;
       undos.push({ kind: "unsave-category", name, remove: value.remove === true });
+    } else if (value.kind === "remove-item" && typeof value.itemId === "string") {
+      undos.push({ kind: "remove-item", itemId: value.itemId });
+    } else if (
+      value.kind === "retick-item" &&
+      typeof value.listId === "string" &&
+      typeof value.itemId === "string" &&
+      typeof value.tickedAt === "string"
+    ) {
+      undos.push({ kind: "retick-item", listId: value.listId, itemId: value.itemId, tickedAt: value.tickedAt });
+    } else if (value.kind === "remove-list" && typeof value.listId === "string") {
+      undos.push({ kind: "remove-list", listId: value.listId });
     } else {
       return null;
     }
@@ -281,11 +359,16 @@ export async function undoChanges(undos: ChangeUndo[]): Promise<UndoResult[]> {
       else if (undo.kind === "restore") await updateTask(undo.taskId, undo.changes);
       else if (undo.kind === "untick") await setTaskDone(undo.taskId, false);
       else if (undo.kind === "unsave-category") await unsaveCategory(undo.name, undo.remove);
+      // Lists: these go through lists.ts, which checks every value again.
+      else if (undo.kind === "remove-item") await deleteItem(undo.itemId);
+      else if (undo.kind === "retick-item") {
+        await retickItems(undo.listId, [{ id: undo.itemId, tickedAt: undo.tickedAt }]);
+      } else if (undo.kind === "remove-list") await deleteListIfEmpty(undo.listId);
       else await undoCompletion(undo.completionId);
       results.push({ ok: true });
     } catch (error) {
       unstable_rethrow(error); // an expired login redirects to /login
-      if (error instanceof TaskError) {
+      if (error instanceof TaskError || error instanceof ListError) {
         results.push({ ok: false, error: error.message });
       } else {
         console.error("Chat undo failed", error);

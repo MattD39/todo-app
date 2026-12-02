@@ -44,7 +44,13 @@ export type ItemDTO = { id: string; text: string; addedAt: string; tickedAt: str
 export type ListDetail = ListSummary & { items: ItemDTO[] };
 
 // What adding an item did (see planAdd in list-rules.ts).
-export type AddResult = { kind: "added" | "unticked" | "already"; item: { id: string; text: string } };
+// wasTickedAt: for "unticked", when it had been ticked (so Chat's Undo can
+// tick it again exactly as it was).
+export type AddResult = {
+  kind: "added" | "unticked" | "already";
+  item: { id: string; text: string };
+  wasTickedAt?: string;
+};
 
 // Everything needed to put a deleted list back exactly as it was (Undo).
 // Kept by the browser for the few seconds the Undo bar shows; checked again
@@ -153,7 +159,11 @@ export async function addItem(listId: string, rawText: string): Promise<AddResul
     if (plan.kind === "already") return { kind: "already", item: { id: plan.item.id, text: plan.item.text } };
     if (plan.kind === "untick") {
       await tx.listItem.update({ where: { id: plan.item.id }, data: { tickedAt: null, addedAt: new Date() } });
-      return { kind: "unticked", item: { id: plan.item.id, text: plan.item.text } };
+      return {
+        kind: "unticked",
+        item: { id: plan.item.id, text: plan.item.text },
+        wasTickedAt: plan.item.tickedAt ?? undefined,
+      };
     }
     if (list.items.length >= MAX_ITEMS_PER_LIST) {
       throw new ListError(`A list can have up to ${MAX_ITEMS_PER_LIST} items. Clear some ticked ones first.`);
@@ -248,6 +258,22 @@ export async function retickItems(listId: string, ticks: unknown): Promise<void>
     for (const { id, tickedAt } of parsed.data) {
       await tx.listItem.updateMany({ where: { id, listId, tickedAt: null }, data: { tickedAt: new Date(tickedAt) } });
     }
+  });
+}
+
+// Chat's Undo for a list it made: removes it, but only while it's still
+// empty, so nothing added since is lost by surprise. (Undo all undoes the
+// items added in the same message first, so the list is empty by then.)
+export async function deleteListIfEmpty(listId: string): Promise<void> {
+  if (!isUuid(listId)) throw new ListError(GONE);
+  await asCurrentUser(async (tx) => {
+    const list = await tx.list.findUnique({
+      where: { id: listId },
+      select: { name: true, _count: { select: { items: true } } },
+    });
+    if (!list) throw new ListError(GONE);
+    if (list._count.items > 0) throw new ListError(`${list.name} has items on it now, so it wasn't removed.`);
+    await tx.list.delete({ where: { id: listId } });
   });
 }
 

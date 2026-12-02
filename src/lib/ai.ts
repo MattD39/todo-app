@@ -6,7 +6,10 @@ import {
   cleanCategory,
   cleanFields,
   describeAdd,
+  describeAddItem,
+  describeBackOn,
   describeComplete,
+  describeCreateList,
   describeSave,
   describeUpdate,
   MAX_CHANGES_PER_MESSAGE,
@@ -14,6 +17,16 @@ import {
   MAX_SHIFTS_PER_MESSAGE,
   type ChatChange,
 } from "./chat-changes";
+import {
+  checkItemText,
+  checkListName,
+  cleanItemText,
+  cleanListName,
+  findSimilarList,
+  itemKey,
+  listNameKey,
+  planAdd,
+} from "./list-rules";
 import { addDays, dayOf, formatDay, formatTime, isOverdue, isValidDay, relDay, type Now } from "./dates";
 import {
   describeCalendar,
@@ -248,9 +261,14 @@ const LISTS_RULE =
   "LISTS. The snapshot also shows the user's LISTS: things that aren't tasks, like a grocery or packing " +
   "list. A list item has no date and never shows on Today, Upcoming or Calendar; each one is either still " +
   "to get or ticked. Use them to answer questions like what's on a list, what's left or what they've " +
-  "ticked. Lists aren't tasks: never call a list item a task, and never count list items as tasks. You " +
-  "can't change lists yet (no adding, ticking or making lists): if they ask you to, don't add a task " +
-  "instead; say you can't change lists from Chat yet and they can do it on the Lists tab.\n\n";
+  "ticked. Lists aren't tasks: never call a list item a task, and never count list items as tasks.\n" +
+  "When the user names one of their lists (\"add milk to groceries\", \"put sunscreen on the packing " +
+  "list\"), add the items to that list with add_list_items, never as tasks. If the name loosely fits one " +
+  "list (\"shopping list\" when they only have Groceries), use it; if it could be more than one, ask. If no " +
+  "list is named, it's a task as usual. Make a new list with create_list only when they ask for a new " +
+  "list; if they ask to add items to a list they don't have, ask whether to make it first. Adding " +
+  "something that's on the list but ticked puts it back (that's how to untick). You can't tick list items " +
+  "yet, and you can never delete list items or lists: for those, say they can do it on the Lists tab.\n\n";
 
 const CHAT_PROMPT =
   "You are the assistant inside someone's personal to-do app, chatting with them about their tasks. " +
@@ -460,6 +478,42 @@ const CHAT_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    // Lists (step 2d-2). Items go on a list by its name; the app finds it the
+    // same way it finds near-copies ("grocery" = "Groceries").
+    name: "add_list_items",
+    description:
+      "Queue adding items to one of the user's lists (see LISTS in the snapshot), by the list's name. Each " +
+      "item counts as one change. An item already on the list and ticked is put back (unticked) instead of " +
+      "copied; one already there and not ticked is skipped (the app tells you).",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        list: { type: "string", description: "The list's name, as in the snapshot." },
+        items: {
+          type: "array",
+          items: { type: "string" },
+          description: 'The items, each as the user said it, like "milk" or "2 x bread".',
+        },
+      },
+      required: ["list", "items"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "create_list",
+    description:
+      "Queue making a new list. ONLY when the user asks for a new list. If they already have one with a " +
+      "nearly identical name, the app won't make a copy and tells you to use that one.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string", description: 'The new list\'s name, like "Packing".' } },
+      required: ["name"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "complete_task",
     description:
       "Queue ticking off one open task. A repeating task isn't finished for good: it moves on to its next date.",
@@ -610,7 +664,7 @@ export async function* chatAboutTasks(
     messages.push({
       role: "user",
       content: calls.map((call): Anthropic.ToolResultBlockParam => {
-        const result = queueChange(call, labels, queue, now.today, snapshot.history.done, typed, snapshot.categories);
+        const result = queueChange(call, labels, queue, now.today, snapshot.history.done, typed, snapshot.categories, snapshot.lists);
         overShiftCap ||= result.overShiftCap === true;
         refused ||= !result.ok;
         return { type: "tool_result", tool_use_id: call.id, content: result.message, is_error: !result.ok };
@@ -733,7 +787,7 @@ async function keepPromise(
     if (block.type !== "tool_use") continue;
     const { today } = snapshot.now;
     overShiftCap ||=
-      queueChange(block, labels, queue, today, snapshot.history.done, typed, snapshot.categories).overShiftCap === true;
+      queueChange(block, labels, queue, today, snapshot.history.done, typed, snapshot.categories, snapshot.lists).overShiftCap === true;
   }
   if (overShiftCap) dropShifts(queue);
 }
@@ -834,6 +888,9 @@ export function queueChange(
   // The saved list and all category names (g4): used to tell Claude when a
   // category is a one-off, so it asks "Save it to your list?".
   categories?: CategoryNames,
+  // The user's lists (step 2d-2): to find the list an item goes on, and to
+  // tell Claude about near-copies and items already there.
+  lists: ChatList[] = [],
 ): Queued {
   // Shifts from a schedule photo can go up to 20; other changes stop at 10.
   const isShift = call.name === "add_shift";
@@ -870,6 +927,73 @@ export function queueChange(
       message: `Queued: ${change.summary}. The app saves it after your reply. Don't queue it again.${note}`,
     };
   };
+
+  if (call.name === "create_list") {
+    const name = cleanListName(typeof input.name === "string" ? input.name : "");
+    const problem = checkListName(name);
+    if (problem) return fail(problem);
+    const similar = findSimilarList(name, lists.map((l, i) => ({ id: String(i), name: l.name })));
+    if (similar) {
+      return fail(
+        `the user already has a list called “${similar.name}”, so no copy will be made. Use that one (add items ` +
+          `to “${similar.name}”), and tell the user you're using their existing list.`,
+      );
+    }
+    return enqueue({ kind: "create-list", name, summary: describeCreateList(name) });
+  }
+
+  if (call.name === "add_list_items") {
+    const wanted = cleanListName(typeof input.list === "string" ? input.list : "");
+    const items = Array.isArray(input.items) ? input.items : [];
+    if (!wanted || items.length === 0) return fail("send the list's name and at least one item.");
+    // The list: one they have, or one queued earlier in this reply.
+    const existing = findSimilarList(wanted, lists.map((l, i) => ({ id: String(i), name: l.name, items: l.items })));
+    const queuedNew = queue.find((c) => c.kind === "create-list" && listNameKey(c.name) === listNameKey(wanted));
+    const listName = existing?.name ?? (queuedNew?.kind === "create-list" ? queuedNew.name : null);
+    if (!listName) {
+      return fail(
+        `the user has no list called “${wanted}”. Don't add these as tasks. Ask whether they'd like a new list ` +
+          "called that (make it with create_list only if they say yes).",
+      );
+    }
+    const notes: string[] = [];
+    for (const raw of items) {
+      const text = cleanItemText(typeof raw === "string" ? raw : "");
+      const problem = checkItemText(text);
+      if (problem) {
+        notes.push(`“${String(raw)}” not queued: ${problem}`);
+        continue;
+      }
+      const others = queue.filter((c) => !(c.kind === "add" && c.shift)).length;
+      if (others >= MAX_CHANGES_PER_MESSAGE) {
+        notes.push(`“${text}” not queued: one message can make at most ${MAX_CHANGES_PER_MESSAGE} changes.`);
+        continue;
+      }
+      const already = queue.some(
+        (c) => c.kind === "add-item" && listNameKey(c.list) === listNameKey(listName) && itemKey(c.text) === itemKey(text),
+      );
+      if (already) {
+        notes.push(`“${text}” is already queued.`);
+        continue;
+      }
+      // Same rule as the Add box: one already there and not ticked is skipped;
+      // a ticked one will be put back.
+      const plan = existing ? planAdd(text, existing.items.map((it, i) => ({ id: String(i), addedAt: "", ...it }))) : null;
+      if (plan?.kind === "already") {
+        notes.push(`“${plan.item.text}” is already on ${listName} (not ticked), so nothing to do; tell the user.`);
+        continue;
+      }
+      const summary =
+        plan?.kind === "untick" ? describeBackOn(listName, plan.item.text) : describeAddItem(listName, text);
+      queue.push({ kind: "add-item", list: listName, text, summary });
+      notes.push(`Queued: ${summary}.`);
+    }
+    const queuedAny = notes.some((n) => n.startsWith("Queued"));
+    return {
+      ok: queuedAny,
+      message: `${notes.join(" ")} The app saves queued items after your reply. Don't queue them again.`,
+    };
+  }
 
   if (call.name === "save_category") {
     const name = cleanCategory(input.name);
