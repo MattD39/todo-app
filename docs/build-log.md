@@ -1411,3 +1411,15 @@ Short entries, added as each new step is finished and committed.
     and 1–2 computer checks.
   - **Tested:** the computer check and 4 iPhone tests passed; the bottom
     space looks right everywhere, keyboard up and down.
+
+- **Dec 2 — Lists in Chat, part 1 (2d-1): Chat can see my lists.** Every
+  Chat message now includes my lists (A to Z, what's still to get and what's
+  ticked; very long lists are cut short and say so), so I can ask "what's
+  on my grocery list?". Chat is told lists aren't tasks, and that it can't
+  change them yet: asked to add something to a list, it says so and points
+  to the Lists tab instead of quietly making a task. Free checks for how
+  lists are shown to Chat, plus a `--free` option for the Chat check. I
+  passed both computer tests. Plan for the rest of 2d: Chat adds to lists
+  it clearly fits (asks when unsure; a date or time means a task), makes a
+  list only when asked (reusing a near-same name), ticks items, never
+  deletes, with the same limits and Undo as task changes.

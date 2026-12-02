@@ -73,6 +73,20 @@ export async function listLists(): Promise<ListSummary[]> {
   });
 }
 
+// Every list with its items, A to Z, items in THE order (sortItems). For
+// the Chat tab's snapshot, so Claude can see what's on your lists.
+export async function listListsWithItems(): Promise<ListDetail[]> {
+  return asCurrentUser(async (tx) => {
+    const rows = await tx.list.findMany({ select: { id: true, name: true, items: { select: itemSelect } } });
+    return sortLists(
+      rows.map((row) => {
+        const items = sortItems(row.items.map(toItemDTO));
+        return { id: row.id, name: row.name, left: items.filter((i) => !i.tickedAt).length, total: items.length, items };
+      }),
+    );
+  });
+}
+
 // One list with its items (null if it doesn't exist or isn't yours).
 export async function getList(id: string): Promise<ListDetail | null> {
   if (!isUuid(id)) return null;

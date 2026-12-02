@@ -139,6 +139,45 @@ check(
   `got ${JSON.stringify(q3)}`,
 );
 
+// ─── Part 1b: Lists in the snapshot (free) ───────────────────────────────────
+// Step 2d-1: what Claude is shown about the user's Lists.
+console.log("\nPart 1b: Lists in what Claude sees (no Claude)\n");
+{
+  const tick = "2026-12-01T12:00:00.000Z";
+  const text = ai.describeLists([
+    {
+      name: "Groceries",
+      items: [
+        { text: "Milk", tickedAt: null },
+        { text: "2 x bread", tickedAt: null },
+        { text: "Eggs", tickedAt: tick },
+      ],
+    },
+    { name: "Packing", items: [] },
+  ]);
+  check("no lists says so", ai.describeLists([]) === "LISTS: none.");
+  check("heading says how many and that they aren't tasks", text.startsWith("LISTS (2, A to Z; not tasks):"), text);
+  check(
+    "a list shows what's to get and what's ticked, separately",
+    text.includes("- Groceries: to get (2): Milk; 2 x bread | ticked (1): Eggs"),
+    text,
+  );
+  check("an empty list says empty", text.includes("- Packing: empty"), text);
+  const many = Array.from({ length: 65 }, (_, i) => ({ text: `item ${i + 1}`, tickedAt: null }));
+  const long = ai.describeLists([{ name: "Big", items: many }]);
+  check(
+    "a very long list is cut short and says how many more",
+    long.includes("item 60; …and 5 more") && !long.includes("item 61"),
+    long,
+  );
+}
+
+// `npm run check:chat-tools -- --free`: only the free parts above, no Claude.
+if (process.argv.includes("--free")) {
+  console.log(failures === 0 ? "\nAll free checks passed (Claude parts skipped)." : `\n${failures} check(s) failed.`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+
 // ─── Part 2: real requests to Claude ─────────────────────────────────────────
 console.log("\nPart 2: real requests to Claude (made-up tasks, nothing saved)\n");
 

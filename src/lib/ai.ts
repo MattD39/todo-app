@@ -176,7 +176,14 @@ export type ChatSnapshot = {
   // The saved category list and every category name the user has (g4). Left
   // out only by older free checks; then no "Save it to your list?" notes.
   categories?: CategoryNames;
+  // The user's Lists (Feature 2, step 2d): things that aren't tasks, like a
+  // grocery list. Left out by older free checks; then no LISTS part.
+  lists?: ChatList[];
 };
+
+// A list as Claude sees it in the snapshot: its name and items (in THE order:
+// not ticked first, then ticked).
+export type ChatList = { name: string; items: { text: string; tickedAt: string | null }[] };
 
 // Photo to schedule. Part of every chat's instructions (not only messages with
 // a photo), because the follow-up messages ("yes, that week") need them too.
@@ -234,6 +241,17 @@ const SCHEDULE_PHOTO_RULES =
   "add_shift may only add shifts that are in a schedule photo (or your list of one); for anything else, use " +
   "the other tools as usual.\n\n";
 
+// Lists (Feature 2). Step 2d-1: Claude can see them and answer questions;
+// changing them comes in 2d-2 and 2d-3. Until then, a request to change a
+// list must not turn into a task.
+const LISTS_RULE =
+  "LISTS. The snapshot also shows the user's LISTS: things that aren't tasks, like a grocery or packing " +
+  "list. A list item has no date and never shows on Today, Upcoming or Calendar; each one is either still " +
+  "to get or ticked. Use them to answer questions like what's on a list, what's left or what they've " +
+  "ticked. Lists aren't tasks: never call a list item a task, and never count list items as tasks. You " +
+  "can't change lists yet (no adding, ticking or making lists): if they ask you to, don't add a task " +
+  "instead; say you can't change lists from Chat yet and they can do it on the Lists tab.\n\n";
+
 const CHAT_PROMPT =
   "You are the assistant inside someone's personal to-do app, chatting with them about their tasks. " +
   "Their newest message comes with a snapshot of their task list as it is right now: their open tasks and " +
@@ -287,6 +305,7 @@ const CHAT_PROMPT =
   "want that change: never offer or suggest making it again (not even as one option in a list, and even " +
   "if an earlier reply of yours offered it), and only make it again if they clearly ask for it in their " +
   "own words.\n\n" +
+  LISTS_RULE +
   "If something isn't in the snapshot (like tasks finished more than 7 days ago), say you can't see it " +
   "rather than guessing. If a message has nothing to do with their tasks, answer it briefly anyway.\n\n" +
   SCHEDULE_PHOTO_RULES +
@@ -1140,10 +1159,39 @@ const CHAT_MAX_STEPS = 15; // steps listed per task
 
 // The task list as plain text for the Chat tab. Goes inside asUserData().
 function describeTaskList(snapshot: ChatSnapshot): string {
-  const { categories } = snapshot;
-  if (!categories) return describeTasks(snapshot);
-  const saved = categories.saved.length ? categories.saved.join(", ") : "none";
-  return `${describeTasks(snapshot)}\n\nSAVED CATEGORIES (the user's list): ${saved}.`;
+  const { categories, lists } = snapshot;
+  let text = describeTasks(snapshot);
+  if (categories) {
+    const saved = categories.saved.length ? categories.saved.join(", ") : "none";
+    text += `\n\nSAVED CATEGORIES (the user's list): ${saved}.`;
+  }
+  if (lists) text += `\n\n${describeLists(lists)}`;
+  return text;
+}
+
+const CHAT_MAX_LISTS = 20; // lists shown
+const CHAT_MAX_OPEN_ITEMS = 60; // not-ticked items shown per list
+const CHAT_MAX_TICKED_ITEMS = 30; // ticked items shown per list
+
+// The user's lists as plain text, A to Z: each with what's still to get and
+// what's ticked. Very long lists are cut short (and say so), to keep every
+// message small. Exported for scripts/check-chat-tools.mts.
+export function describeLists(lists: ChatList[]): string {
+  if (lists.length === 0) return "LISTS: none.";
+  const shown = (texts: string[], max: number) =>
+    texts.length > max ? `${texts.slice(0, max).join("; ")}; …and ${texts.length - max} more` : texts.join("; ");
+  const lines = lists.slice(0, CHAT_MAX_LISTS).map((list) => {
+    if (list.items.length === 0) return `- ${list.name}: empty`;
+    const open = list.items.filter((i) => !i.tickedAt).map((i) => i.text);
+    const ticked = list.items.filter((i) => i.tickedAt).map((i) => i.text);
+    const parts = [
+      open.length ? `to get (${open.length}): ${shown(open, CHAT_MAX_OPEN_ITEMS)}` : "to get: nothing",
+      ticked.length ? `ticked (${ticked.length}): ${shown(ticked, CHAT_MAX_TICKED_ITEMS)}` : "ticked: nothing",
+    ];
+    return `- ${list.name}: ${parts.join(" | ")}`;
+  });
+  const more = lists.length > CHAT_MAX_LISTS ? `; only the first ${CHAT_MAX_LISTS} shown` : "";
+  return `LISTS (${lists.length}, A to Z${more}; not tasks):\n${lines.join("\n")}`;
 }
 
 function describeTasks({ open, history, now, timeZone }: ChatSnapshot): string {
