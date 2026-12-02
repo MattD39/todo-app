@@ -185,17 +185,6 @@ html[data-keyboard="open"] .lists-toast {
   bottom: 16px;
 }
 
-/* The room at the bottom of the Lists screens, so the last item sits just
-   above the tab bar (its height, the iPhone home-bar area and a small gap),
-   or just above the keyboard while you're typing (the tab bar is hidden then).
-   The task screens keep more room, for their floating Add task button too. */
-.lists-page {
-  padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px) + 1rem);
-}
-html[data-keyboard="open"] .lists-page {
-  padding-bottom: 1rem;
-}
-
 /* Microsoft Edge adds its own "show password" eye inside password boxes.
    Ours (src/components/password-field.tsx) already does that, so hide
    Edge's to avoid two eyes side by side. */

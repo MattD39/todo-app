@@ -1398,3 +1398,14 @@ Short entries, added as each new step is finished and committed.
   task screens keep their bigger room, which they need. The "Deleted … ·
   Undo" message may briefly cover the last item while it shows, which is
   fine.
+  - **Follow-up, same day:** on the computer the last item still ended up
+    under the tab bar. The fixed-size space looked right on paper (and in a
+    test page with the live styles), so instead of guessing again, the space
+    at the end of a list now measures itself: however much of the list box
+    the tab bar actually covers, plus the same gap as between the Add box and
+    the first item (22px). With the keyboard up the tab bar is hidden, so
+    it's just the gap above the keyboard. It re-measures when the keyboard
+    opens or closes, the phone turns, or I move to another list.
+  - **New working rule (in CLAUDE.md):** test lists stay short: only what the
+    change touched plus one nearby check, grouped, about 3–5 iPhone tests
+    and 1–2 computer checks.
