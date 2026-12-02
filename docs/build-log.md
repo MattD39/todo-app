@@ -1378,3 +1378,23 @@ Short entries, added as each new step is finished and committed.
     start in a text box (placing the cursor, selecting text), sideways swipes
     (to delete an item) and pinches are left alone. With the keyboard down,
     nothing changes.
+  - **Tested:** 14 checks on the iPhone and the computer, all passed: a
+    short and a long chat, dragging past both edges, Send, placing the
+    cursor and selecting text, a long list's scrolling and edges, ticking,
+    Add with the glow, swipe and Undo, a short list, the tabs, and normal
+    scrolling with the keyboard down. (Holding a word shows the magnifier
+    and double-tap selects, which is fine; the Chat box stays one line and
+    scrolls sideways, as I want it.)
+
+- **Dec 1 — Lists: no more blank space at the bottom.** Scrolled to the
+  bottom, a list ended with a big empty gap, so its last items sat near the
+  top of the box, worst with the keyboard up. The cause: the Lists pages
+  had copied the task screens' room at the bottom, which is big enough to
+  clear both the tab bar and the floating Add task button. Lists has no Add
+  task button, and with the keyboard up the tab bar is hidden too, so most
+  of that room cleared nothing. Now the Lists pages have their own, like
+  Chat: just the tab bar's height (plus the iPhone home-bar area and a
+  small gap) with the keyboard down, and just a small gap with it up. The
+  task screens keep their bigger room, which they need. The "Deleted … ·
+  Undo" message may briefly cover the last item while it shows, which is
+  fine.
