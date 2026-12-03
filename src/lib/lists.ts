@@ -9,6 +9,7 @@ import {
   cleanItemText,
   cleanListName,
   findSimilarList,
+  moveAfter,
   planAdd,
   positionAt,
   sortItems,
@@ -198,6 +199,29 @@ export async function setItemTicked(itemId: string, ticked: boolean): Promise<vo
   });
 }
 
+// Saves a drag (step 3b): moves a not-ticked item to just below another
+// not-ticked item (afterId), or to the top (null), and renumbers the list's
+// places (moveAfter in list-rules.ts). Refused, so the screen puts the item
+// back, if the list changed in a way that makes the move meaningless (the
+// item was ticked or deleted meanwhile, e.g. from Chat).
+export async function moveItem(listId: string, itemId: string, afterId: string | null): Promise<void> {
+  if (!isUuid(listId) || !isUuid(itemId) || (afterId !== null && !isUuid(afterId))) throw new ListError(MOVED_MEANWHILE);
+  await asCurrentUser(async (tx) => {
+    const list = await tx.list.findUnique({ where: { id: listId }, select: { items: { select: itemSelect } } });
+    if (!list) throw new ListError(GONE);
+    const moved = moveAfter(list.items.map(toItemDTO), itemId, afterId);
+    if (!moved) throw new ListError(MOVED_MEANWHILE);
+    // Only the items whose place changed, in one statement.
+    const before = new Map(list.items.map((item) => [item.id, item.position]));
+    const changed = moved.filter((item) => before.get(item.id) !== item.position);
+    if (changed.length === 0) return;
+    await tx.$executeRaw`
+      UPDATE "ListItem" AS li SET "position" = v.position
+      FROM unnest(${changed.map((i) => i.id)}::uuid[], ${changed.map((i) => i.position)}::float8[]) AS v(id, position)
+      WHERE li."id" = v.id AND li."listId" = ${listId}::uuid`;
+  });
+}
+
 // Deletes one item. Returns a copy of it for Undo.
 export async function deleteItem(itemId: string): Promise<{ listId: string; item: ItemDTO }> {
   if (!isUuid(itemId)) throw new ListError(ITEM_GONE);
@@ -348,6 +372,7 @@ export async function restoreList(copy: unknown): Promise<{ id: string; name: st
 
 const GONE = "That list doesn't exist any more.";
 const ITEM_GONE = "That item isn't on the list any more.";
+const MOVED_MEANWHILE = "Couldn't move that: the list changed. Try again.";
 
 const itemSelect = { id: true, text: true, addedAt: true, tickedAt: true, position: true } as const;
 

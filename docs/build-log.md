@@ -1583,3 +1583,56 @@ Short entries, added as each new step is finished and committed.
     Hardware store; a new item and a re-added ticked item landed at the
     bottom; an unticked item went back to its spot; delete + Undo put the
     item back in place). Not pushed yet: goes live with 3b–3c.
+
+- **Dec 3 — Drag to reorder, part 2 (3b): dragging on the computer.** Each
+  not-ticked item has a ≡ grip on its right. I can drag it with the mouse, or
+  with the keyboard: Tab to a grip, Space or Enter to pick it up, the arrow
+  keys to move it, Space or Enter to drop it, Escape to cancel. Built with
+  dnd-kit, a well-known drag library.
+  - **How it looks:** the picked-up item lifts with a shadow and a quick
+    "pop", the other items slide apart to show where it will land, and its
+    old spot stays as a faint gap. Dragging near the pinned Add box or the
+    tab bar scrolls the list. That scrolling is my own small piece, because
+    dnd-kit's starts at the box's edges, which are hidden under the header
+    and the tab bar.
+  - **What it doesn't clash with:** clicking the grip without moving does
+    nothing; clicking anywhere else on the row still ticks. The grip doesn't
+    pass the press on to the swipe, so a sideways wobble while dragging
+    can't start a swipe. A row with Delete showing has its grip hidden and
+    can't be dragged until it closes. Ticked items have no grip.
+  - **Only with a mouse or trackpad:** the grip only shows on screens with
+    one, so iPhones don't see it. Press and hold on touch comes in 3c.
+  - **Saving:** a drop shows at once and saves in the background as "put
+    this item just below that one" (or at the top). The server renumbers
+    the list's places, ticked items included, so unticking one still puts
+    it back in its spot. The screen and the server use the same rule
+    (`moveAfter` in list-rules.ts), so what I see is what's saved. If the
+    list changed meanwhile (say Chat ticked the item), the move is refused
+    and the item goes back. No Undo, as I chose: drag it back instead.
+  - **Checks:** `check:lists` has 11 new checks for the move rule (61 in
+    all; I broke the rule on purpose and 4 failed, as they should).
+    `check:mcp` has 2 new database checks (a drag saved for real, and
+    another person can't move my items), 64 pass. Lint, the free Chat
+    checks and the production build pass.
+  - **Mistake on the way:** I ran the production build without checking
+    whether the dev server was running (it was, from my 3a tests). That can
+    leave the dev server showing old code, so restarting it was the first
+    test step. Claude now checks before every build.
+  - **Found while testing: Tab outlines cut off on Lists.** Tabbing to a
+    grip showed only a thin green line on its left. The cause: the app-wide
+    rule that draws every Tab outline 2px outside things beat the Lists
+    rows' "draw it inside" setting (in Tailwind 4, a plain rule outside a
+    "layer" wins over the utility classes). So the outline was drawn
+    outside, and the row, which hides anything past its edges (it has to,
+    for the swipe), cut it off. That hit the item rows, the grips and the
+    rows on the Lists screen alike. The fix marks the Lists rows' "inside"
+    setting as important, so the outline sits just inside and shows all the
+    way around. Today's rows draw their own ring and weren't affected.
+    Then the outline's square corners were cut off on the first and last
+    rows, where the list box has rounded corners. Now a Tab-selected row or
+    grip gets a slightly rounded outline (10px), 1px further in, like the
+    ring on Today's rows, so it fits inside the box's corners.
+  - **Tested:** both computer tests passed (mouse drag, refresh, grip click,
+    swipe hiding the grip, scrolling while dragging; keyboard move, Escape,
+    and untick back to the dragged spot), then the Tab outline test and the
+    rounded-corner test. Not pushed yet: goes live with 3c.

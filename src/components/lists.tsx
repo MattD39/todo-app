@@ -2,13 +2,29 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import {
+  closestCenter,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { restrictToVerticalAxis, restrictToWindowEdges } from "@dnd-kit/modifiers";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   addItemAction,
   clearTickedAction,
   createListAction,
   deleteItemAction,
   deleteListAction,
+  moveItemAction,
   renameListAction,
   restoreItemsAction,
   restoreListAction,
@@ -18,7 +34,7 @@ import {
   type ListActionResult,
 } from "@/app/list-actions";
 import type { ItemDTO, ListDetail, ListSummary } from "@/lib/lists";
-import { leftLabel, MAX_ITEM_TEXT, MAX_LIST_NAME, sortItems } from "@/lib/list-rules";
+import { leftLabel, MAX_ITEM_TEXT, MAX_LIST_NAME, moveAfter, sortItems } from "@/lib/list-rules";
 import { showListItem } from "./added-glow";
 import { ConfirmDialog } from "./confirm-dialog";
 import { fieldLabel, input } from "./form-styles";
@@ -27,6 +43,7 @@ import { useToast } from "./toast";
 import { useBackdropClose } from "./use-backdrop-close";
 import { reopened, useModalDialog } from "./use-modal-dialog";
 import { DELETE_WIDTH, useSwipeReveal } from "./use-swipe-reveal";
+import { useDragAutoScroll } from "./use-drag-auto-scroll";
 
 // The Lists screens' interactive parts (Feature 2, steps 2b and 2c):
 //   • ListsOverview — the Lists screen: New list + a row per list
@@ -73,7 +90,7 @@ export function ListsOverview({ lists, picked }: { lists: ListSummary[]; picked:
             <li key={list.id} className="border-b border-line last:border-b-0">
               <Link
                 href={listsHref(picked, list.id)}
-                className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-bg focus-visible:outline-2 focus-visible:-outline-offset-3! focus-visible:rounded-[10px] focus-visible:outline-accent"
               >
                 <span className="min-w-0 flex-1 font-bold break-words">{list.name}</span>
                 <span className="text-[0.9rem] whitespace-nowrap text-muted">{leftLabel(list.left)}</span>
@@ -285,10 +302,14 @@ function AddItemBox({ listId }: { listId: string }) {
 type ItemChange =
   | { kind: "tick"; id: string; tickedAt: string | null }
   | { kind: "remove"; ids: string[] }
-  | { kind: "untick-all" };
+  | { kind: "untick-all" }
+  | { kind: "move"; id: string; afterId: string | null };
 
 function applyItemChange(items: ItemDTO[], change: ItemChange): ItemDTO[] {
   switch (change.kind) {
+    case "move":
+      // The same rule the server uses, so the screen matches what's saved.
+      return moveAfter(items, change.id, change.afterId) ?? items;
     case "tick":
       return items.map((item) => (item.id === change.id ? { ...item, tickedAt: change.tickedAt } : item));
     case "remove":
@@ -310,6 +331,8 @@ type ToastWithUndo = { message: string; undo: () => void };
 //   • Tap anywhere on a row: tick or untick it.
 //   • Swipe a row left: Delete (with Undo).
 //   • Clear ticked / Untick all: done at once, each with Undo.
+//   • Drag a not-ticked row by its ≡ grip (step 3b, computer: mouse or
+//     keyboard) into your own order. No Undo: drag it back instead.
 //
 // Every change shows straight away ("optimistic") and saves in the
 // background. If saving fails (no signal in the shop), the screen goes back
@@ -320,6 +343,22 @@ export function ItemList({ listId, items }: { listId: string; items: ItemDTO[] }
   const toast = useToast();
   // The items as shown: the server's, plus any changes still being saved.
   const [shown, applyChange] = useOptimistic(items, applyItemChange);
+  // The item being dragged (its id), for the lifted copy and auto-scroll.
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  useDragAutoScroll(draggingId !== null);
+  // Mouse: only from the grip (its listeners), after moving 4px, so a plain
+  // click on the grip does nothing. Keyboard: Space or Enter on the grip
+  // picks the item up, arrows move it, Space or Enter drops it, Escape
+  // cancels. Touch (press and hold) comes in step 3c.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  // A steady id, so the page made on the server matches the browser's.
+  const dndId = useId();
+  // The lifted copy is drawn straight into the page's body, which only
+  // exists in the browser (not while the page is made on the server).
+  const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
 
   // Shows a change, saves it, then says how it went (with Undo if given).
   function change(optimistic: ItemChange, save: () => Promise<string | null | ToastWithUndo>) {
@@ -344,6 +383,25 @@ export function ItemList({ listId, items }: { listId: string; items: ItemDTO[] }
     const ticked = !item.tickedAt;
     change({ kind: "tick", id: item.id, tickedAt: ticked ? new Date().toISOString() : null }, async () => {
       const result = await callSafely(() => setItemTickedAction(item.id, ticked));
+      return result.error;
+    });
+  }
+
+  // A drag ended: put the item just below the one now above it (or at the
+  // top). Dropped where it started, or off the list: nothing changes.
+  function drop(event: DragEndEvent, openIds: string[]) {
+    setDraggingId(null);
+    const id = String(event.active.id);
+    const overId = event.over ? String(event.over.id) : null;
+    if (!overId || overId === id) return;
+    const from = openIds.indexOf(id);
+    const to = openIds.indexOf(overId);
+    if (from < 0 || to < 0) return;
+    const order = openIds.filter((x) => x !== id);
+    order.splice(to, 0, id);
+    const afterId = to === 0 ? null : order[to - 1];
+    change({ kind: "move", id, afterId }, async () => {
+      const result = await callSafely(() => moveItemAction(listId, id, afterId));
       return result.error;
     });
   }
@@ -393,13 +451,40 @@ export function ItemList({ listId, items }: { listId: string; items: ItemDTO[] }
   const row = (item: ItemDTO) => (
     <ItemRow key={item.id} item={item} onToggle={() => toggle(item)} onDelete={() => remove(item)} />
   );
+  const openIds = open.map((item) => item.id);
+  const lifted = draggingId ? open.find((item) => item.id === draggingId) : undefined;
   const smallButton = "rounded-lg px-2 py-1.5 text-[0.88rem] font-bold";
   return (
     <>
       {open.length > 0 && (
-        <ul aria-label="To get" className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
-          {open.map(row)}
-        </ul>
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[restrictToVerticalAxis, restrictToWindowEdges]}
+          // Our own auto-scroll (use-drag-auto-scroll.ts) knows about the
+          // pinned Add box and the tab bar; dnd-kit's own doesn't.
+          autoScroll={false}
+          accessibility={{ announcements: announcementsFor(open), screenReaderInstructions: { draggable: DRAG_HELP } }}
+          onDragStart={(event) => setDraggingId(String(event.active.id))}
+          onDragEnd={(event) => drop(event, openIds)}
+          onDragCancel={() => setDraggingId(null)}
+        >
+          <SortableContext items={openIds} strategy={verticalListSortingStrategy}>
+            <ul aria-label="To get" className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
+              {open.map((item) => (
+                <OpenItemRow key={item.id} item={item} onToggle={() => toggle(item)} onDelete={() => remove(item)} />
+              ))}
+            </ul>
+          </SortableContext>
+          {/* The lifted copy that follows the mouse, drawn above everything
+              (header, tab bar) so nothing cuts it off. */}
+          {inBrowser &&
+            createPortal(
+              <DragOverlay>{lifted && <LiftedRow text={lifted.text} />}</DragOverlay>,
+              document.body,
+            )}
+        </DndContext>
       )}
       {open.length === 0 && <Status>Everything&apos;s ticked.</Status>}
       {ticked.length > 0 && (
@@ -436,18 +521,78 @@ export function ItemList({ listId, items }: { listId: string; items: ItemDTO[] }
 // as tasks (use-swipe-reveal.ts). A scroll or a swipe never counts as a tap:
 // the browser only reports a tap when the finger didn't move, and the swipe
 // swallows the tap that ends it.
+//
+// ItemRow: a ticked item (can't be dragged). OpenItemRow: a not-ticked item,
+// with the ≡ grip for dragging (step 3b).
 function ItemRow({ item, onToggle, onDelete }: { item: ItemDTO; onToggle: () => void; onDelete: () => void }) {
-  const { offset, dragging, open, rowRef, handlers } = useSwipeReveal();
+  const swipe = useSwipeReveal();
+  return <RowView item={item} swipe={swipe} rowRef={swipe.rowRef} onToggle={onToggle} onDelete={onDelete} />;
+}
+
+function OpenItemRow({ item, onToggle, onDelete }: { item: ItemDTO; onToggle: () => void; onDelete: () => void }) {
+  const swipe = useSwipeReveal();
+  // A row with Delete showing (even partly) can't be dragged: close it first.
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id: item.id,
+    disabled: swipe.offset !== 0 || swipe.dragging,
+  });
+  const { rowRef } = swipe;
+  // The swipe and the drag both need the row itself.
+  const setRow = (el: HTMLLIElement | null) => {
+    rowRef.current = el;
+    setNodeRef(el);
+  };
+  const grip = { attributes, listeners };
+  const slide = { transform, transition, isDragging };
+  return (
+    <RowView item={item} swipe={swipe} rowRef={setRow} onToggle={onToggle} onDelete={onDelete} gripRef={setActivatorNodeRef} grip={grip} slide={slide} />
+  );
+}
+
+// The parts of useSortable a row uses: the grip (what you drag by) and how
+// the row slides while dragging.
+type Sortable = ReturnType<typeof useSortable>;
+type RowGrip = Pick<Sortable, "attributes" | "listeners">;
+type RowSlide = Pick<Sortable, "transform" | "transition" | "isDragging">;
+
+function RowView({
+  item,
+  swipe,
+  rowRef,
+  onToggle,
+  onDelete,
+  gripRef,
+  grip,
+  slide,
+}: {
+  item: ItemDTO;
+  swipe: ReturnType<typeof useSwipeReveal>;
+  rowRef: React.Ref<HTMLLIElement>;
+  onToggle: () => void;
+  onDelete: () => void;
+  gripRef?: React.Ref<HTMLButtonElement>;
+  grip?: RowGrip;
+  slide?: RowSlide;
+}) {
+  const { offset, dragging, open, handlers } = swipe;
   const ticked = Boolean(item.tickedAt);
   const reveal = -offset; // how much of the Delete button shows (px)
   return (
-    <li ref={rowRef} className="relative overflow-hidden border-b border-line last:border-b-0">
+    <li
+      ref={rowRef}
+      className={`relative overflow-hidden border-b border-line last:border-b-0 ${slide?.isDragging ? "z-[1]" : ""}`}
+      // While another row is dragged, this one slides up or down to make room.
+      style={slide && { transform: CSS.Translate.toString(slide.transform), transition: slide.transition }}
+    >
       <div
         {...handlers}
         // The glow after adding goes on this part, under the Delete button.
         data-list-item={item.id}
         // pan-y: up/down still scrolls the page; sideways comes to the swipe.
-        className={`relative touch-pan-y bg-surface ${dragging ? "select-none" : ""}`}
+        // While dragged, the row stays as a faint "it will land here" gap.
+        className={`relative flex touch-pan-y bg-surface ${dragging ? "select-none" : ""} ${
+          slide?.isDragging ? "opacity-35" : ""
+        }`}
         style={{
           // The text never moves left, so an item's start always shows; with
           // the Delete button fully out, it makes room and wraps instead.
@@ -460,22 +605,31 @@ function ItemRow({ item, onToggle, onDelete }: { item: ItemDTO; onToggle: () => 
           role="checkbox"
           aria-checked={ticked}
           onClick={onToggle}
-          className="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          className="flex min-h-13 min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left hover:bg-bg focus-visible:outline-2 focus-visible:-outline-offset-3! focus-visible:rounded-[10px] focus-visible:outline-accent"
         >
-          <span
-            aria-hidden
-            className={`flex size-[22px] flex-none items-center justify-center rounded-full border-2 ${
-              ticked ? "border-accent bg-accent text-accent-ink" : "border-muted"
-            }`}
-          >
-            {ticked && (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" className="size-3">
-                <path d="M20 6 9 17l-5-5" />
-              </svg>
-            )}
-          </span>
+          <TickCircle ticked={ticked} />
           <span className={`min-w-0 flex-1 break-words ${ticked ? "text-muted line-through" : ""}`}>{item.text}</span>
         </button>
+        {grip && (
+          <button
+            type="button"
+            ref={gripRef}
+            {...grip.attributes}
+            {...grip.listeners}
+            aria-label={`Move ${item.text}`}
+            // Keeps the swipe out of it: a sideways wobble while dragging
+            // mustn't start a swipe. (The drag listens to the mouse itself.)
+            onPointerDown={(e) => e.stopPropagation()}
+            // Only with a mouse or trackpad (hover + fine pointer). Phones get
+            // press and hold instead (step 3c). Hidden, keeping its space,
+            // while Delete is showing, so the text doesn't jump.
+            className={`hidden w-11 flex-none cursor-grab items-center justify-center text-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-3! focus-visible:rounded-[10px] focus-visible:outline-accent active:cursor-grabbing [@media(hover:hover)_and_(pointer:fine)]:flex ${
+              offset !== 0 ? "invisible" : ""
+            }`}
+          >
+            <GripIcon />
+          </button>
+        )}
       </div>
       {/* On top of the row's right side; slides in from the right edge. */}
       <button
@@ -492,6 +646,66 @@ function ItemRow({ item, onToggle, onDelete }: { item: ItemDTO; onToggle: () => 
     </li>
   );
 }
+
+function TickCircle({ ticked }: { ticked: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex size-[22px] flex-none items-center justify-center rounded-full border-2 ${
+        ticked ? "border-accent bg-accent text-accent-ink" : "border-muted"
+      }`}
+    >
+      {ticked && (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" className="size-3">
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+// ≡ : three short lines.
+function GripIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className="size-5">
+      <path d="M5 8h14M5 12h14M5 16h14" />
+    </svg>
+  );
+}
+
+// The copy of a row that follows the mouse while dragging: lifted, with a
+// shadow and a slightly lighter background, a touch bigger (a quick "pop"
+// as it's picked up). It looks nothing like a tick.
+function LiftedRow({ text }: { text: string }) {
+  return (
+    <div className="lift-in flex min-h-13 cursor-grabbing items-center gap-3 rounded-xl border border-line bg-bg px-4 py-2.5 shadow-[0_10px_28px_rgba(0,0,0,.35)]">
+      <TickCircle ticked={false} />
+      <span className="min-w-0 flex-1 break-words">{text}</span>
+      <span className="flex w-11 flex-none justify-center text-ink">
+        <GripIcon />
+      </span>
+    </div>
+  );
+}
+
+// What a screen reader says while dragging with the keyboard.
+const DRAG_HELP =
+  "To move an item, press Space or Enter on its grip. Use the up and down arrow keys to move it, then Space or Enter to drop it, or Escape to cancel.";
+
+function announcementsFor(open: ItemDTO[]): Announcements {
+  const name = (id: string | number) => open.find((item) => item.id === id)?.text ?? "the item";
+  const place = (id: string | number) => `${open.findIndex((item) => item.id === id) + 1} of ${open.length}`;
+  return {
+    onDragStart: ({ active }) => `Picked up ${name(active.id)}.`,
+    onDragOver: ({ active, over }) => (over ? `${name(active.id)} is now at place ${place(over.id)}.` : undefined),
+    onDragEnd: ({ active, over }) =>
+      over ? `${name(active.id)} dropped at place ${place(over.id)}.` : `${name(active.id)} dropped where it was.`,
+    onDragCancel: ({ active }) => `Cancelled. ${name(active.id)} is back where it was.`,
+  };
+}
+
+// For useSyncExternalStore: nothing to listen to.
+const noSubscribe = () => () => {};
 
 // ─── Small pop-ups ───────────────────────────────────────────────────────────
 

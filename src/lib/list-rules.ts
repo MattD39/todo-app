@@ -140,6 +140,36 @@ export function sortItems<T extends PlacedItem>(items: T[]): T[] {
   return [...open, ...ticked];
 }
 
+// ─── Dragging an item to a new place (step 3b) ───────────────────────────────
+
+// Moves a not-ticked item to just below `afterId` (another not-ticked item),
+// or to the top when afterId is null. Used by the server to save a drag and
+// by the screen to show it straight away, so both agree.
+//
+// Every item, ticked ones too, is in one line by place. The moved item is
+// taken out and put back just after afterId, then the whole line is
+// renumbered 1, 2, 3… Ticked items keep their place in that line, so
+// unticking one still puts it back in its spot. New items (placed by time,
+// a huge number) still land at the bottom.
+//
+// Returns every item with its new place, or null when the move doesn't make
+// sense: the item isn't there or is ticked, or afterId isn't a different
+// not-ticked item on the list (something changed meanwhile).
+export function moveAfter<T extends PlacedItem>(items: T[], id: string, afterId: string | null): T[] | null {
+  const moving = items.find((i) => i.id === id);
+  if (!moving || moving.tickedAt) return null;
+  if (afterId !== null) {
+    const after = items.find((i) => i.id === afterId);
+    if (!after || after.tickedAt || afterId === id) return null;
+  }
+  const line = [...items]
+    .sort((a, b) => a.position - b.position || a.addedAt.localeCompare(b.addedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .filter((i) => i.id !== id);
+  const at = afterId === null ? 0 : line.findIndex((i) => i.id === afterId) + 1;
+  line.splice(at, 0, moving);
+  return line.map((item, index) => ({ ...item, position: index + 1 }));
+}
+
 // ─── Ticking from Chat: does an item also match an open task? (step 2d-3) ───
 
 // The words in some text, each with capitals and simple plurals ignored

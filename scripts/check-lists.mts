@@ -159,5 +159,42 @@ check("positionAt: a date and its text give the same place", rules.positionAt(at
 check("positionAt: a whole number (stored exactly)", Number.isSafeInteger(rules.positionAt(at)));
 check("positionAt: later → lower down", rules.positionAt("2026-12-03T12:00:00.001Z") > rules.positionAt("2026-12-03T12:00:00.000Z"));
 
+console.log("\nItems: dragging to a new place (step 3b)");
+// Milk, Eggs (ticked), Bread, Jam, in that line by place.
+const line = [
+  T("milk", "Milk", "2026-12-01T08:00:00.000Z"),
+  T("eggs", "Eggs", "2026-12-01T09:00:00.000Z", "2026-12-02T10:00:00.000Z"),
+  T("bread", "Bread", "2026-12-01T10:00:00.000Z"),
+  T("jam", "Jam", "2026-12-01T11:00:00.000Z"),
+];
+const moved = (id: string, afterId: string | null) => {
+  const result = rules.moveAfter(line, id, afterId);
+  return result ? ids(result) : null;
+};
+check("move to the top (afterId null)", sameOrder(moved("jam", null) ?? [], ["jam", "milk", "bread", "eggs"]), JSON.stringify(moved("jam", null)));
+check("move down, just below another item", sameOrder(moved("milk", "bread") ?? [], ["bread", "milk", "jam", "eggs"]), JSON.stringify(moved("milk", "bread")));
+check("move up, just below another item", sameOrder(moved("jam", "milk") ?? [], ["milk", "jam", "bread", "eggs"]), JSON.stringify(moved("jam", "milk")));
+const renumbered = rules.moveAfter(line, "jam", null) ?? [];
+check(
+  "places renumbered 1, 2, 3, 4 (ticked item included)",
+  sameOrder(
+    [...renumbered].sort((a, b) => a.position - b.position).map((i) => `${i.id}:${i.position}`),
+    ["jam:1", "milk:2", "eggs:3", "bread:4"],
+  ),
+  JSON.stringify(renumbered.map((i) => `${i.id}:${i.position}`)),
+);
+const afterMove = rules.moveAfter(line, "milk", "bread") ?? [];
+check(
+  "a ticked item keeps its spot: unticked after a drag, it's back where it was",
+  sameOrder(ids(afterMove.map((i) => ({ ...i, tickedAt: null }))), ["eggs", "bread", "milk", "jam"]),
+  JSON.stringify(ids(afterMove.map((i) => ({ ...i, tickedAt: null })))),
+);
+check("a new item still lands below a dragged list", sameOrder(ids([...afterMove, T("tea", "Tea", "2026-12-03T12:00:00.000Z")]).slice(0, 4), ["bread", "milk", "jam", "tea"]));
+check("a ticked item can't be moved", rules.moveAfter(line, "eggs", null) === null);
+check("can't go below a ticked item", rules.moveAfter(line, "milk", "eggs") === null);
+check("an item that isn't there (deleted meanwhile) → refused", rules.moveAfter(line, "gone", null) === null);
+check("below an item that isn't there → refused", rules.moveAfter(line, "milk", "gone") === null);
+check("below itself → refused", rules.moveAfter(line, "milk", "milk") === null);
+
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");
 if (failures) process.exit(1);

@@ -9,6 +9,7 @@ import {
   deleteItem,
   deleteList,
   ListError,
+  moveItem,
   renameList,
   restoreItems,
   restoreList,
@@ -67,6 +68,14 @@ export async function addItemAction(listId: unknown, text: unknown): Promise<Lis
 export async function setItemTickedAction(itemId: unknown, ticked: unknown): Promise<ListActionResult<void>> {
   if (typeof itemId !== "string" || typeof ticked !== "boolean") return { error: "Something went wrong." };
   return run(ticked ? "tick that" : "untick that", () => setItemTicked(itemId, ticked));
+}
+
+// Saves a drag: puts the item just below afterId (null = at the top).
+export async function moveItemAction(listId: unknown, itemId: unknown, afterId: unknown): Promise<ListActionResult<void>> {
+  if (typeof listId !== "string" || typeof itemId !== "string" || (afterId !== null && typeof afterId !== "string")) {
+    return { error: "Something went wrong." };
+  }
+  return run("move that", () => moveItem(listId, itemId, afterId));
 }
 
 export async function deleteItemAction(

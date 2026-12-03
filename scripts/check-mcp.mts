@@ -38,6 +38,7 @@ const { createMcpHandler, withMcpAuth } = await jiti.import<typeof import("mcp-h
 const tools = await jiti.import<typeof import("../src/lib/mcp/tools.ts")>(path.join(root, "src/lib/mcp/tools.ts"));
 const mcpAuth = await jiti.import<typeof import("../src/lib/mcp/auth.ts")>(path.join(root, "src/lib/mcp/auth.ts"));
 const listToolsModule = await jiti.import<typeof import("../src/lib/mcp/list-tools.ts")>(path.join(root, "src/lib/mcp/list-tools.ts"));
+const listsModule = await jiti.import<typeof import("../src/lib/lists.ts")>(path.join(root, "src/lib/lists.ts"));
 const route = await jiti.import<typeof import("../src/app/api/mcp/route.ts")>(path.join(root, "src/app/api/mcp/route.ts"));
 const metadataRoute = await jiti.import<{ GET: (req: Request) => Response }>(
   path.join(root, "src/app/.well-known/oauth-protected-resource/[[...resource]]/route.ts"),
@@ -301,6 +302,38 @@ try {
     "places: new items and a put-back item go to the bottom, in the order they were added",
     JSON.stringify(placeOrder) === JSON.stringify(["Milk", "bread", "Eggs", "Tea", "jam"]),
     JSON.stringify(placeOrder),
+  );
+  // Lists (step 3b): saving a drag, run as the test person the way the
+  // connector runs its tools (the app screen calls the same moveItem).
+  const asPerson = <T,>(userId: string, work: () => Promise<T>) =>
+    mcpAuth.asPassOwner({ token: "", clientId: "", scopes: [], extra: { userId } }, work);
+  const itemIdOf = async (text: string) =>
+    (await owner.query(`SELECT id FROM "ListItem" WHERE "listId" = $1 AND text = $2`, [groceriesId, text])).rows[0].id as string;
+  const placesNow = async () =>
+    (
+      await owner.query(`SELECT text FROM "ListItem" WHERE "listId" = $1 AND "tickedAt" IS NULL ORDER BY position`, [groceriesId])
+    ).rows.map((r) => r.text);
+  const jamId = await itemIdOf("jam");
+  const milkId = await itemIdOf("Milk");
+  await asPerson(TEST_USER, () => listsModule.moveItem(groceriesId, jamId, null));
+  const teaId = await itemIdOf("Tea");
+  await asPerson(TEST_USER, () => listsModule.moveItem(groceriesId, milkId, teaId));
+  const afterDrag = await placesNow();
+  check(
+    "moveItem saves a drag: jam to the top, then Milk below Tea",
+    JSON.stringify(afterDrag) === JSON.stringify(["jam", "bread", "Eggs", "Tea", "Milk"]),
+    JSON.stringify(afterDrag),
+  );
+  let theirMove = "";
+  try {
+    await asPerson(OTHER_USER, () => listsModule.moveItem(groceriesId, milkId, null));
+  } catch (error) {
+    theirMove = error instanceof Error ? error.message : String(error);
+  }
+  check(
+    "another person can't move an item on someone else's list (and nothing moves)",
+    /doesn.t exist/.test(theirMove) && JSON.stringify(await placesNow()) === JSON.stringify(afterDrag),
+    theirMove,
   );
   const unknownList = await call("add_list_items", { list: "Camping", items: ["tent"] });
   const { rows: listCount } = await owner.query(`SELECT count(*)::int AS n FROM "List" WHERE "userId" = $1`, [TEST_USER]);

@@ -117,6 +117,29 @@ body:has(dialog[open]) {
   }
 }
 
+/* A list item picked up to drag (step 3b): it grows a little with a quick
+   bounce, so it looks lifted. With "reduce motion" on, it just appears at
+   its lifted size. */
+.lift-in {
+  transform: scale(1.03);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lift-in {
+    animation: lift-pop 0.18s ease-out;
+  }
+}
+@keyframes lift-pop {
+  0% {
+    transform: scale(1);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1.03);
+  }
+}
+
 /* A task you just added glows soft green for a moment, then fades back to its
    usual colour (see src/components/added-glow.ts). A colour fade, not
    movement, so it stays on with "reduce motion" too. */
