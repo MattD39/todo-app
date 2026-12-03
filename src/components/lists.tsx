@@ -45,6 +45,7 @@ import { useBackdropClose } from "./use-backdrop-close";
 import { reopened, useModalDialog } from "./use-modal-dialog";
 import { DELETE_WIDTH, useSwipeReveal } from "./use-swipe-reveal";
 import { useDragAutoScroll } from "./use-drag-auto-scroll";
+import { startHoldGuard } from "./hold-guard";
 
 // The Lists screens' interactive parts (Feature 2, steps 2b and 2c):
 //   • ListsOverview — the Lists screen: New list + a row per list
@@ -644,8 +645,14 @@ function RowView({
         onPointerDownCapture={(e) => {
           pressRef.current = { at: e.timeStamp, touch: e.pointerType === "touch" };
         }}
-        // Press and hold on a not-ticked row starts a drag (step 3c).
-        onTouchStart={holdStart}
+        // Any touch on a row (ticked ones too) switches off the iPhone's own
+        // press-and-hold text selection for the whole page until the finger
+        // lifts (hold-guard.ts). On a not-ticked row, press and hold also
+        // starts a drag (step 3c).
+        onTouchStart={(e) => {
+          startHoldGuard();
+          holdStart?.(e);
+        }}
         // The glow after adding goes on this part, under the Delete button.
         data-list-item={item.id}
         // pan-y: up/down still scrolls the page; sideways comes to the swipe.
@@ -739,7 +746,8 @@ function GripIcon() {
 // as it's picked up). It looks nothing like a tick.
 function LiftedRow({ text }: { text: string }) {
   return (
-    <div className="lift-in flex min-h-13 cursor-grabbing items-center gap-3 rounded-xl border border-line bg-bg px-4 py-2.5 shadow-[0_10px_28px_rgba(0,0,0,.35)]">
+    // Never selectable, no Copy menu: it's under the finger while dragging.
+    <div className="lift-in flex min-h-13 cursor-grabbing items-center select-none [-webkit-touch-callout:none] gap-3 rounded-xl border border-line bg-bg px-4 py-2.5 shadow-[0_10px_28px_rgba(0,0,0,.35)]">
       <TickCircle ticked={false} />
       <span className="min-w-0 flex-1 break-words">{text}</span>
       <span className="flex w-11 flex-none justify-center text-ink">

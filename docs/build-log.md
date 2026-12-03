@@ -1666,3 +1666,22 @@ Short entries, added as each new step is finished and committed.
     don't untick on a hold, scroll and swipe don't lift, no menu, computer
     drag still works). The production build passes. iPhone tests come after
     the push.
+
+- **Dec 3 — Press and hold: no more text selection on the iPhone (3c fix).**
+  iPhone tests 1, 2, 3 and 5 passed (300 ms feels right), but test 4
+  failed: holding a row sometimes brought up the magnifier, a blue highlight
+  on the row's text, or a Copy / Translate bubble up by the list's title.
+  Never with the keyboard open.
+  - **The cause:** holding still for about half a second is also the
+    iPhone's own "select text" gesture, and our drag (which lifts at 300 ms)
+    doesn't cancel it. 3c had made only the rows unselectable, so Safari
+    picked the lifted copy under the finger (drawn outside the list, where
+    that setting doesn't reach) or the nearest other text, like the title.
+    It depended on how still my finger was, so it looked random.
+  - **The fix, in three parts:** from the moment a finger touches a list
+    row until just after it lifts, nothing on the page can be selected and
+    the Copy menu is off (text boxes excepted); the lifted copy is never
+    selectable; and when the finger lifts, any selection that slipped
+    through is cleared. Afterwards everything is back to normal, so the Add
+    box and Chat keep double-tap word select. Lint and the production build
+    pass; iPhone retest after the push.

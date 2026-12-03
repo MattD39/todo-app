@@ -117,6 +117,17 @@ body:has(dialog[open]) {
   }
 }
 
+/* While a finger is on a list row (step 3c fix, see hold-guard.ts): nothing
+   on the page can be selected and there is no Copy menu, so the iPhone's own
+   press-and-hold can't select the title, the lifted copy or anything else.
+   Text boxes are left alone. */
+html[data-row-hold],
+html[data-row-hold] *:not(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
 /* A list item picked up to drag (step 3b): it grows a little with a quick
    bounce, so it looks lifted. With "reduce motion" on, it just appears at
    its lifted size. */
