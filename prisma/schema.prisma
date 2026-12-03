@@ -209,6 +209,12 @@ model ListItem {
   addedAt  DateTime  @default(now()) @db.Timestamptz
   // When it was ticked; empty = not ticked. Ticked items sit at the bottom.
   tickedAt DateTime? @db.Timestamptz
+  // Its place in the list (step 3a; dragging comes in 3b): smaller = higher.
+  // A new item gets the time it was added, in microseconds, so it lands at
+  // the bottom. Ticking doesn't change it, so unticking puts an item back in
+  // its place. Set by the database when not given, so items added by older
+  // code (the live site before the push) land at the bottom too.
+  position Float    @default(dbgenerated("(extract(epoch from clock_timestamp()) * 1000000)"))
 
-  @@index([listId, addedAt])
+  @@index([listId, position])
 }

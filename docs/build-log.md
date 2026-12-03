@@ -1555,3 +1555,31 @@ Short entries, added as each new step is finished and committed.
   ticked items greyed out at the bottom) joins the pictures at the top, and
   all five are now a little smaller so they fit on one line on GitHub. No
   code change.
+
+- **Dec 3 — Drag to reorder, part 1 (3a): every item gets a place.** Getting
+  ready to drag list items into my own order (3b). Nothing looks different
+  yet: every list keeps exactly the order it had.
+  - **Database change:** list items have a new `position` number, their
+    place in the list (smaller = higher up). Existing items got theirs from
+    when they were added, so the order didn't change (all 27 checked). A new
+    item gets the moment it's added, so it lands at the bottom, and the
+    database fills that in by itself, so the live site kept working before
+    the push.
+  - **The order rule:** not-ticked items now go by place instead of by added
+    time; ticked items still go newest tick first. Ticking doesn't change an
+    item's place, so unticking puts it back in its spot, even after
+    dragging.
+  - **Where things land:** new items from the Add box, Chat or the
+    connector go to the bottom. Re-adding a ticked item also goes to the
+    bottom (my choice), using the database's clock like new items, so two
+    items added at the same moment can't swap places because two clocks
+    differ slightly. Undo after deleting an item, Clear ticked or deleting a
+    list puts items back in their exact place.
+  - **Checks:** `check:lists` has 8 new checks (50 in all; I broke the rule
+    on purpose and 4 failed, as they should). `check:mcp` has 1 new database
+    check (new and put-back items land at the bottom in order), 62 pass. The
+    21 privacy tests, the free Chat checks and the production build pass.
+  - **Tested:** both computer tests passed (order unchanged on Groceries and
+    Hardware store; a new item and a re-added ticked item landed at the
+    bottom; an unticked item went back to its spot; delete + Undo put the
+    item back in place). Not pushed yet: goes live with 3b–3c.

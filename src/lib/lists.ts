@@ -10,6 +10,7 @@ import {
   cleanListName,
   findSimilarList,
   planAdd,
+  positionAt,
   sortItems,
   MAX_ITEM_TEXT,
   MAX_ITEMS_PER_LIST,
@@ -37,8 +38,9 @@ export class ListError extends Error {
 export type ListSummary = { id: string; name: string; left: number; total: number };
 
 // One thing on a list. Times are ISO strings (they travel to the browser).
-// tickedAt: null = not ticked yet.
-export type ItemDTO = { id: string; text: string; addedAt: string; tickedAt: string | null };
+// tickedAt: null = not ticked yet. position: its place in the list
+// (positionAt in list-rules.ts; smaller = higher up).
+export type ItemDTO = { id: string; text: string; addedAt: string; tickedAt: string | null; position: number };
 
 // A list with its items, in THE order (sortItems in list-rules.ts).
 export type ListDetail = ListSummary & { items: ItemDTO[] };
@@ -59,7 +61,7 @@ export type DeletedList = {
   id: string;
   name: string;
   createdAt: string;
-  items: { id: string; text: string; addedAt: string; tickedAt: string | null }[];
+  items: ItemDTO[];
 };
 
 // ─── Reading ─────────────────────────────────────────────────────────────────
@@ -145,8 +147,9 @@ export async function renameList(id: string, rawName: string): Promise<{ id: str
 
 // Adds an item to a list, following the "already on the list" rule: if it's
 // there and ticked, it's unticked (and counts as just added, so it goes to
-// the end of the not-ticked items); if it's there and not ticked, nothing
-// changes. Matching ignores capitals, spaces and simple plurals.
+// the bottom, even if it had been dragged somewhere else); if it's there and
+// not ticked, nothing changes. Matching ignores capitals, spaces and simple
+// plurals. A new item lands at the bottom: the database gives it its place.
 export async function addItem(listId: string, rawText: string): Promise<AddResult> {
   const text = cleanItemText(rawText);
   const problem = checkItemText(text);
@@ -158,7 +161,14 @@ export async function addItem(listId: string, rawText: string): Promise<AddResul
     const plan = planAdd(text, list.items.map(toItemDTO));
     if (plan.kind === "already") return { kind: "already", item: { id: plan.item.id, text: plan.item.text } };
     if (plan.kind === "untick") {
-      await tx.listItem.update({ where: { id: plan.item.id }, data: { tickedAt: null, addedAt: new Date() } });
+      // To the bottom: "now" from the database's clock, the same clock that
+      // places new items, so items added at the same moment can't swap
+      // places because two clocks differ slightly.
+      await tx.$executeRaw`
+        UPDATE "ListItem"
+        SET "tickedAt" = NULL, "addedAt" = clock_timestamp(),
+            "position" = extract(epoch from clock_timestamp()) * 1000000
+        WHERE "id" = ${plan.item.id}::uuid`;
       return {
         kind: "unticked",
         item: { id: plan.item.id, text: plan.item.text },
@@ -173,8 +183,9 @@ export async function addItem(listId: string, rawText: string): Promise<AddResul
   });
 }
 
-// Ticks or unticks one item. Unticking puts it back in its old place (it
-// keeps the time it was added); adding it again instead puts it at the end.
+// Ticks or unticks one item. Unticking puts it back in its old place (its
+// place doesn't change while it's ticked); adding it again instead puts it
+// at the bottom.
 export async function setItemTicked(itemId: string, ticked: boolean): Promise<void> {
   if (!isUuid(itemId)) throw new ListError(ITEM_GONE);
   await asCurrentUser(async (tx) => {
@@ -223,7 +234,7 @@ export async function untickAll(listId: string): Promise<{ id: string; tickedAt:
 }
 
 // Undo for deleting an item or Clear ticked: puts the items back on their
-// list exactly as they were (same ids, times and ticks). Checked in full,
+// list exactly as they were (same ids, times, ticks and places). Checked in full,
 // since the copies came back from the browser. Items already back (Undo
 // tapped twice) are skipped.
 export async function restoreItems(listId: string, copies: unknown): Promise<void> {
@@ -243,6 +254,7 @@ export async function restoreItems(listId: string, copies: unknown): Promise<voi
         text: item.text,
         addedAt: new Date(item.addedAt),
         tickedAt: item.tickedAt ? new Date(item.tickedAt) : null,
+        position: item.position ?? positionAt(item.addedAt),
       })),
       skipDuplicates: true,
     });
@@ -287,7 +299,7 @@ export async function deleteList(id: string): Promise<DeletedList> {
         id: true,
         name: true,
         createdAt: true,
-        items: { select: { id: true, text: true, addedAt: true, tickedAt: true } },
+        items: { select: itemSelect },
       },
     });
     if (!row) throw new ListError(GONE);
@@ -296,12 +308,7 @@ export async function deleteList(id: string): Promise<DeletedList> {
       id: row.id,
       name: row.name,
       createdAt: row.createdAt.toISOString(),
-      items: row.items.map((item) => ({
-        id: item.id,
-        text: item.text,
-        addedAt: item.addedAt.toISOString(),
-        tickedAt: item.tickedAt?.toISOString() ?? null,
-      })),
+      items: row.items.map(toItemDTO),
     };
   });
 }
@@ -329,6 +336,7 @@ export async function restoreList(copy: unknown): Promise<{ id: string; name: st
           text: item.text,
           addedAt: new Date(item.addedAt),
           tickedAt: item.tickedAt ? new Date(item.tickedAt) : null,
+          position: item.position ?? positionAt(item.addedAt),
         })),
       });
     }
@@ -341,17 +349,29 @@ export async function restoreList(copy: unknown): Promise<{ id: string; name: st
 const GONE = "That list doesn't exist any more.";
 const ITEM_GONE = "That item isn't on the list any more.";
 
-const itemSelect = { id: true, text: true, addedAt: true, tickedAt: true } as const;
+const itemSelect = { id: true, text: true, addedAt: true, tickedAt: true, position: true } as const;
 
-function toItemDTO(row: { id: string; text: string; addedAt: Date; tickedAt: Date | null }): ItemDTO {
-  return { id: row.id, text: row.text, addedAt: row.addedAt.toISOString(), tickedAt: row.tickedAt?.toISOString() ?? null };
+function toItemDTO(row: { id: string; text: string; addedAt: Date; tickedAt: Date | null; position: number }): ItemDTO {
+  return {
+    id: row.id,
+    text: row.text,
+    addedAt: row.addedAt.toISOString(),
+    tickedAt: row.tickedAt?.toISOString() ?? null,
+    position: row.position,
+  };
 }
+
+// An item's place, as it comes back from the browser for Undo. Optional, so a
+// copy made just before this change still comes back (placed by its added
+// time, as before).
+const positionShape = z.number().finite().optional();
 
 const itemShape = z.object({
   id: z.uuid(),
   text: z.string().trim().min(1).max(MAX_ITEM_TEXT),
   addedAt: z.iso.datetime(),
   tickedAt: z.iso.datetime().nullable(),
+  position: positionShape,
 });
 const itemsShape = z.array(itemShape).min(1).max(MAX_ITEMS_PER_LIST);
 const ticksShape = z
@@ -370,6 +390,7 @@ const deletedListShape = z.object({
         text: z.string().trim().min(1).max(MAX_ITEM_TEXT),
         addedAt: z.iso.datetime(),
         tickedAt: z.iso.datetime().nullable(),
+        position: positionShape,
       }),
     )
     .max(MAX_ITEMS_PER_LIST),

@@ -111,14 +111,29 @@ export function planAdd<T extends ItemLike>(
   return { kind: "add" };
 }
 
-// THE order of a list's items, decided only here (so drag-to-reorder can
-// replace it later without touching anything else):
-//   1. not ticked, oldest added first (new ones go to the end);
+// An item's place in its list (step 3a): smaller = higher up. A new item's
+// place is the moment it was added, in microseconds since 1970, the same
+// number the database gives one when none is set. So "now" is always below
+// everything already there, including a list renumbered by dragging (3b),
+// whose places are small numbers.
+export function positionAt(when: Date | string): number {
+  return (typeof when === "string" ? Date.parse(when) : when.getTime()) * 1000;
+}
+
+export type PlacedItem = ItemLike & { position: number };
+
+// THE order of a list's items, decided only here:
+//   1. not ticked, in their place (`position`): the order they were added,
+//      new ones at the end, until you drag them (3b). Ticking doesn't
+//      change an item's place, so unticking puts it back where it was;
 //   2. then ticked, most recently ticked first (a mis-tap is easy to spot).
-// Same moment: by id, so the order never jumps around between loads.
-export function sortItems<T extends ItemLike>(items: T[]): T[] {
+// Same place: oldest added first, then by id, so the order never jumps
+// around between loads.
+export function sortItems<T extends PlacedItem>(items: T[]): T[] {
   const byId = (a: T, b: T) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const open = items.filter((i) => !i.tickedAt).sort((a, b) => a.addedAt.localeCompare(b.addedAt) || byId(a, b));
+  const open = items
+    .filter((i) => !i.tickedAt)
+    .sort((a, b) => a.position - b.position || a.addedAt.localeCompare(b.addedAt) || byId(a, b));
   const ticked = items
     .filter((i) => i.tickedAt)
     .sort((a, b) => b.tickedAt!.localeCompare(a.tickedAt!) || byId(a, b));

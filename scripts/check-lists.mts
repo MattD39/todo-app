@@ -10,7 +10,9 @@
 //   - A-to-Z order (capitals ignored, numbers read as numbers);
 //   - the "5 left" label and the summary line under the Lists title;
 //   - items: tidying, the "already on the list" rule (incl. "egg" = "Eggs"),
-//     and THE order (not ticked oldest first, then ticked newest first).
+//     and THE order (not ticked in their place, then ticked newest first);
+//   - places (3a): the place beats the added time, new items go to the
+//     bottom, unticking puts an item back in its place.
 // Exits with an error if any check fails.
 
 import path from "node:path";
@@ -94,7 +96,14 @@ check(`${rules.MAX_ITEM_TEXT} characters is fine`, rules.checkItemText("x".repea
 check(`${rules.MAX_ITEM_TEXT + 1} characters is refused`, rules.checkItemText("x".repeat(rules.MAX_ITEM_TEXT + 1)) !== null);
 
 console.log("\nItems: the \"already on the list\" rule");
-const T = (id: string, text: string, addedAt: string, tickedAt: string | null = null) => ({ id, text, addedAt, tickedAt });
+// An item; its place defaults to when it was added (as for every new item).
+const T = (id: string, text: string, addedAt: string, tickedAt: string | null = null, position?: number) => ({
+  id,
+  text,
+  addedAt,
+  tickedAt,
+  position: position ?? rules.positionAt(addedAt),
+});
 const shopping = [
   T("a", "Milk", "2026-12-01T10:00:00.000Z"),
   T("b", "Eggs", "2026-12-01T10:01:00.000Z", "2026-12-01T12:00:00.000Z"),
@@ -127,6 +136,28 @@ check(
 );
 const tie = rules.sortItems([T("b", "x", "2026-12-01T08:00:00.000Z"), T("a", "y", "2026-12-01T08:00:00.000Z")]).map((i) => i.id);
 check("added at the same moment → steady order (by id)", JSON.stringify(tie) === JSON.stringify(["a", "b"]));
+
+console.log("\nItems: their place in the list (step 3a)");
+const ids = (items: ReturnType<typeof T>[]) => rules.sortItems(items).map((i) => i.id);
+const sameOrder = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+// A list dragged into its own order (places 1, 2, 3), oldest added at the bottom.
+const dragged = [
+  T("old", "added first", "2026-12-01T08:00:00.000Z", null, 3),
+  T("mid", "added second", "2026-12-01T09:00:00.000Z", null, 1),
+  T("new", "added third", "2026-12-01T10:00:00.000Z", null, 2),
+];
+check("the place decides the order, not when it was added", sameOrder(ids(dragged), ["mid", "new", "old"]), JSON.stringify(ids(dragged)));
+const fresh = T("fresh", "just added", "2026-12-03T12:00:00.000Z");
+check("a new item goes below a dragged list", sameOrder(ids([...dragged, fresh]), ["mid", "new", "old", "fresh"]));
+const tickedMid = dragged.map((i) => (i.id === "mid" ? { ...i, tickedAt: "2026-12-03T13:00:00.000Z" } : i));
+check("a ticked item leaves its place…", sameOrder(ids(tickedMid), ["new", "old", "mid"]));
+check("…and unticking puts it back there", sameOrder(ids(tickedMid.map((i) => ({ ...i, tickedAt: null }))), ["mid", "new", "old"]));
+const samePlace = [T("b", "x", "2026-12-01T09:00:00.000Z", null, 5), T("a", "y", "2026-12-01T09:00:00.000Z", null, 5), T("c", "z", "2026-12-01T08:00:00.000Z", null, 5)];
+check("same place → oldest added first, then by id", sameOrder(ids(samePlace), ["c", "a", "b"]), JSON.stringify(ids(samePlace)));
+const at = "2026-12-03T12:34:56.789Z";
+check("positionAt: a date and its text give the same place", rules.positionAt(at) === rules.positionAt(new Date(at)));
+check("positionAt: a whole number (stored exactly)", Number.isSafeInteger(rules.positionAt(at)));
+check("positionAt: later → lower down", rules.positionAt("2026-12-03T12:00:00.001Z") > rules.positionAt("2026-12-03T12:00:00.000Z"));
 
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");
 if (failures) process.exit(1);

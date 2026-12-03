@@ -289,6 +289,19 @@ try {
     !badItem.isError && /Add “jam” to Groceries/.test(badItem.text) && /Not added:/.test(badItem.text),
     badItem.text,
   );
+  // Lists (step 3a): each item's place. Milk was there first; then one call
+  // added bread, put Eggs back (to the bottom, like a new item) and added
+  // Tea; then jam. So by place: Milk, bread, Eggs, Tea, jam.
+  const { rows: byPlace } = await owner.query(
+    `SELECT text FROM "ListItem" WHERE "listId" = $1 AND "tickedAt" IS NULL ORDER BY position`,
+    [groceriesId],
+  );
+  const placeOrder = byPlace.map((r) => r.text);
+  check(
+    "places: new items and a put-back item go to the bottom, in the order they were added",
+    JSON.stringify(placeOrder) === JSON.stringify(["Milk", "bread", "Eggs", "Tea", "jam"]),
+    JSON.stringify(placeOrder),
+  );
   const unknownList = await call("add_list_items", { list: "Camping", items: ["tent"] });
   const { rows: listCount } = await owner.query(`SELECT count(*)::int AS n FROM "List" WHERE "userId" = $1`, [TEST_USER]);
   check(
