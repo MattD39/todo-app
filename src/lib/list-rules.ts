@@ -124,3 +124,21 @@ export function sortItems<T extends ItemLike>(items: T[]): T[] {
     .sort((a, b) => b.tickedAt!.localeCompare(a.tickedAt!) || byId(a, b));
   return [...open, ...ticked];
 }
+
+// ─── Ticking from Chat: does an item also match an open task? (step 2d-3) ───
+
+// The words in some text, each with capitals and simple plurals ignored
+// ("Eggs" → "egg"). Short words and numbers are left out ("2 x milk" → milk).
+export function wordKeys(text: string): Set<string> {
+  const words = text.toLowerCase().match(/[\p{L}\p{M}][\p{L}\p{M}’'-]*/gu) ?? [];
+  return new Set(words.filter((w) => w.length >= 3).map((w) => listNameKey(w)));
+}
+
+// True when every main word of a list item is in a task's title, so "tick off
+// milk" could mean the item "Milk" or the task "Buy milk". Chat then asks.
+export function itemMatchesTask(itemText: string, taskTitle: string): boolean {
+  const item = wordKeys(itemText);
+  if (item.size === 0) return false;
+  const title = wordKeys(taskTitle);
+  return [...item].every((w) => title.has(w));
+}

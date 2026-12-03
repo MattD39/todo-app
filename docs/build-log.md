@@ -1412,7 +1412,7 @@ Short entries, added as each new step is finished and committed.
   - **Tested:** the computer check and 4 iPhone tests passed; the bottom
     space looks right everywhere, keyboard up and down.
 
-- **Dec 2 — Lists in Chat, part 1 (2d-1): Chat can see my lists.** Every
+- **Dec 1 — Lists in Chat, part 1 (2d-1): Chat can see my lists.** Every
   Chat message now includes my lists (A to Z, what's still to get and what's
   ticked; very long lists are cut short and say so), so I can ask "what's
   on my grocery list?". Chat is told lists aren't tasks, and that it can't
@@ -1424,7 +1424,7 @@ Short entries, added as each new step is finished and committed.
   list only when asked (reusing a near-same name), ticks items, never
   deletes, with the same limits and Undo as task changes.
 
-- **Dec 2 — Lists in Chat, part 2 (2d-2): adding items and making lists.**
+- **Dec 1 — Lists in Chat, part 2 (2d-2): adding items and making lists.**
   Chat can now add items to a list I name ("add bread and eggs to my grocery
   list"; "grocery" finds Groceries), and make a new list, but only when I ask
   for one.
@@ -1443,3 +1443,21 @@ Short entries, added as each new step is finished and committed.
     unknown lists, no copies, a list made in the same reply, the 10-change
     limit); 20 free Chat checks pass. I passed all 3 computer tests. Ticking
     from Chat comes next; the paid check runs once at the end of 2d.
+
+- **Dec 1 — Lists in Chat, part 3 (2d-3): ticking items off.** Chat can now
+  tick items off a list ("got the bread"; "tick eggs off groceries").
+  - **Asks when it could mean two things:** if what I want ticked is on a
+    list and also matches an open task ("tick off milk" when Milk is on
+    Groceries and I have a task "Buy milk"), Chat ticks nothing and asks
+    which I mean: the list item, the task, or both. The app checks this
+    itself too, so Chat can't skip asking: it only goes ahead once my
+    message says "list", "task", "both", the list's name, or a word only
+    the task has (like "buy").
+  - **Same rules as the Lists tab:** an item that's already ticked, or isn't
+    on the list, is left alone and Chat says so. Each item counts as one
+    change (10 per message).
+  - **Undo:** unticks the item, and it goes back to its old place on the
+    list. Chat still can't delete anything.
+  - **Checks:** 5 new free checks (ticking, asking when a task matches on
+    both sides, going ahead after I say which, already-ticked and missing
+    items); 30 free Chat checks pass.

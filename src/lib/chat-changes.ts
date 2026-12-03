@@ -22,11 +22,13 @@ import {
   createList,
   deleteItem,
   deleteListIfEmpty,
+  getList,
   listLists,
   ListError,
   retickItems,
+  setItemTicked,
 } from "./lists";
-import { checkItemText, checkListName, cleanItemText, cleanListName, findSimilarList } from "./list-rules";
+import { checkItemText, checkListName, cleanItemText, cleanListName, findSimilarList, itemKey } from "./list-rules";
 
 // Changes Claude asks for in the Chat tab (add a task, change one, tick one
 // off). Claude never touches the database: while it writes its reply, each
@@ -57,7 +59,9 @@ export type ChatChange =
   // the Add box: capitals, spaces and simple plurals don't matter). A list is
   // made only when the user asks (create_list).
   | { kind: "add-item"; list: string; text: string; summary: string }
-  | { kind: "create-list"; name: string; summary: string };
+  | { kind: "create-list"; name: string; summary: string }
+  // Tick an item off a list (step 2d-3), found by list name and item text.
+  | { kind: "tick-item"; list: string; text: string; summary: string };
 
 export type AddFields = {
   title: string;
@@ -78,7 +82,8 @@ export type ChangeUndo =
   | { kind: "unsave-category"; name: string; remove: boolean } // take it off the saved list again
   | { kind: "remove-item"; itemId: string } // an item added to a list: take it off again
   | { kind: "retick-item"; listId: string; itemId: string; tickedAt: string } // put back on a list: tick it again
-  | { kind: "remove-list"; listId: string }; // a list Chat made: remove it (only while empty)
+  | { kind: "remove-list"; listId: string } // a list Chat made: remove it (only while empty)
+  | { kind: "untick-item"; itemId: string }; // an item Chat ticked: untick it (back in its old place)
 
 export type ChangeResult =
   | { ok: true; summary: string; undo: ChangeUndo }
@@ -111,6 +116,10 @@ export function describeAddItem(list: string, text: string): string {
 
 export function describeBackOn(list: string, text: string): string {
   return `“${text}” is back on ${list}`;
+}
+
+export function describeTickItem(list: string, text: string): string {
+  return `Tick off “${text}” on ${list}`;
 }
 
 export function describeCreateList(name: string): string {
@@ -212,6 +221,11 @@ export function cleanChanges(input: unknown): ChatChange[] | null {
       const name = cleanListName(typeof value.name === "string" ? value.name : "");
       if (checkListName(name)) return null;
       changes.push({ kind: "create-list", name, summary: describeCreateList(name) });
+    } else if (value.kind === "tick-item") {
+      const list = cleanListName(typeof value.list === "string" ? value.list : "");
+      const text = cleanItemText(typeof value.text === "string" ? value.text : "");
+      if (checkListName(list) || checkItemText(text)) return null;
+      changes.push({ kind: "tick-item", list, text, summary: describeTickItem(list, text) });
     } else {
       return null;
     }
@@ -241,7 +255,10 @@ async function applyOne(change: ChatChange, addedAt: Date): Promise<ChangeResult
   let summary =
     change.kind === "add"
       ? describeAdd(change.task)
-      : change.kind === "save-category" || change.kind === "add-item" || change.kind === "create-list"
+      : change.kind === "save-category" ||
+          change.kind === "add-item" ||
+          change.kind === "create-list" ||
+          change.kind === "tick-item"
         ? change.summary
         : "Change a task";
   try {
@@ -268,6 +285,21 @@ async function applyOne(change: ChatChange, addedAt: Date): Promise<ChangeResult
       }
       summary = describeAddItem(list.name, added.item.text);
       return { ok: true, summary, undo: { kind: "remove-item", itemId: added.item.id } };
+    }
+    if (change.kind === "tick-item") {
+      // The list by near name, then the item by its text the same way (capitals
+      // and simple plurals don't matter). Only a not-ticked one is ticked.
+      const found = findSimilarList(change.list, await listLists());
+      const list = found && (await getList(found.id));
+      if (!list) throw new ListError(`There's no list called ${change.list}.`);
+      const matches = list.items.filter((item) => itemKey(item.text) === itemKey(change.text));
+      const item = matches.find((m) => !m.tickedAt);
+      if (!item) {
+        throw new ListError(matches.length ? `It's already ticked on ${list.name}.` : `It isn't on ${list.name}.`);
+      }
+      await setItemTicked(item.id, true);
+      summary = describeTickItem(list.name, item.text);
+      return { ok: true, summary, undo: { kind: "untick-item", itemId: item.id } };
     }
     if (change.kind === "save-category") {
       const saved = await saveCategory(change.name);
@@ -340,6 +372,8 @@ export function cleanUndos(input: unknown): ChangeUndo[] | null {
       undos.push({ kind: "retick-item", listId: value.listId, itemId: value.itemId, tickedAt: value.tickedAt });
     } else if (value.kind === "remove-list" && typeof value.listId === "string") {
       undos.push({ kind: "remove-list", listId: value.listId });
+    } else if (value.kind === "untick-item" && typeof value.itemId === "string") {
+      undos.push({ kind: "untick-item", itemId: value.itemId });
     } else {
       return null;
     }
@@ -364,6 +398,7 @@ export async function undoChanges(undos: ChangeUndo[]): Promise<UndoResult[]> {
       else if (undo.kind === "retick-item") {
         await retickItems(undo.listId, [{ id: undo.itemId, tickedAt: undo.tickedAt }]);
       } else if (undo.kind === "remove-list") await deleteListIfEmpty(undo.listId);
+      else if (undo.kind === "untick-item") await setItemTicked(undo.itemId, false);
       else await undoCompletion(undo.completionId);
       results.push({ ok: true });
     } catch (error) {

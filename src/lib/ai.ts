@@ -11,6 +11,7 @@ import {
   describeComplete,
   describeCreateList,
   describeSave,
+  describeTickItem,
   describeUpdate,
   MAX_CHANGES_PER_MESSAGE,
   MAX_SAVED_PER_MESSAGE,
@@ -24,8 +25,10 @@ import {
   cleanListName,
   findSimilarList,
   itemKey,
+  itemMatchesTask,
   listNameKey,
   planAdd,
+  wordKeys,
 } from "./list-rules";
 import { addDays, dayOf, formatDay, formatTime, isOverdue, isValidDay, relDay, type Now } from "./dates";
 import {
@@ -267,8 +270,13 @@ const LISTS_RULE =
   "list (\"shopping list\" when they only have Groceries), use it; if it could be more than one, ask. If no " +
   "list is named, it's a task as usual. Make a new list with create_list only when they ask for a new " +
   "list; if they ask to add items to a list they don't have, ask whether to make it first. Adding " +
-  "something that's on the list but ticked puts it back (that's how to untick). You can't tick list items " +
-  "yet, and you can never delete list items or lists: for those, say they can do it on the Lists tab.\n\n";
+  "something that's on the list but ticked puts it back (that's how to untick).\n" +
+  "When they ask you to tick something off a list (\"got the milk\", \"tick bread off groceries\"), use " +
+  "tick_list_items with the item as it's written on the list. If what they want ticked is both a list item " +
+  "and an open task (\"tick off milk\" when Milk is on Groceries and there's a task \"Buy milk\") and they " +
+  "didn't say which, tick nothing and ask which they mean: the item on that list, the task, or both. The " +
+  "app checks this too and tells you when to ask. You can never delete list items or lists: for that, say " +
+  "they can do it on the Lists tab.\n\n";
 
 const CHAT_PROMPT =
   "You are the assistant inside someone's personal to-do app, chatting with them about their tasks. " +
@@ -514,6 +522,24 @@ const CHAT_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    // Step 2d-3. Ticks items that aren't ticked yet; Undo unticks them.
+    name: "tick_list_items",
+    description:
+      "Queue ticking items off one of the user's lists (see LISTS in the snapshot), by the list's name. Each " +
+      "item counts as one change. Write each item as it's written on the list. If an item also matches an " +
+      "open task and the user didn't say which they meant, the app won't tick it and tells you to ask.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        list: { type: "string", description: "The list's name, as in the snapshot." },
+        items: { type: "array", items: { type: "string" }, description: "The items to tick, as on the list." },
+      },
+      required: ["list", "items"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "complete_task",
     description:
       "Queue ticking off one open task. A repeating task isn't finished for good: it moves on to its next date.",
@@ -568,6 +594,9 @@ export async function* chatAboutTasks(
   const labels = taskLabels(snapshot.open);
   // Only the user's own words (not app notes, not the photo) can name a shift.
   const typed = typedWords(turns.filter((t) => t.role === "user" && t.text !== PHOTO_ONLY_MESSAGE).map((t) => t.text));
+  // The words of the newest message: whether it says "the list" or "the task"
+  // when ticking something that's both (step 2d-3).
+  const latest = wordKeys(turns.findLast((t) => t.role === "user")?.text ?? "");
   const header = `Right now it's ${formatDay(now.today, { withYear: true })} (${now.today}), ${formatTime(now.time)}.`;
   const messages: Anthropic.MessageParam[] = turns.map((turn, i): Anthropic.MessageParam => {
     if (turn.role === "assistant") {
@@ -652,7 +681,7 @@ export async function* chatAboutTasks(
       if (promise) {
         messages.push({ role: "assistant", content: message.content });
         messages.push({ role: "user", content: keepPromiseNote(promise) });
-        await keepPromise(messages, signal, meter, settings, labels, queue, snapshot, typed);
+        await keepPromise(messages, signal, meter, settings, labels, queue, snapshot, typed, latest);
       }
       break;
     }
@@ -664,7 +693,17 @@ export async function* chatAboutTasks(
     messages.push({
       role: "user",
       content: calls.map((call): Anthropic.ToolResultBlockParam => {
-        const result = queueChange(call, labels, queue, now.today, snapshot.history.done, typed, snapshot.categories, snapshot.lists);
+        const result = queueChange(
+          call,
+          labels,
+          queue,
+          now.today,
+          snapshot.history.done,
+          typed,
+          snapshot.categories,
+          snapshot.lists,
+          latest,
+        );
         overShiftCap ||= result.overShiftCap === true;
         refused ||= !result.ok;
         return { type: "tool_result", tool_use_id: call.id, content: result.message, is_error: !result.ok };
@@ -770,6 +809,7 @@ async function keepPromise(
   queue: ChatChange[],
   snapshot: ChatSnapshot,
   typed: Map<string, string>,
+  latest: Set<string>,
 ): Promise<void> {
   const hidden = streamOnce(
     { ...CHAT_CACHING, messages, tools: CHAT_TOOLS, tool_choice: { type: "auto" } },
@@ -787,7 +827,8 @@ async function keepPromise(
     if (block.type !== "tool_use") continue;
     const { today } = snapshot.now;
     overShiftCap ||=
-      queueChange(block, labels, queue, today, snapshot.history.done, typed, snapshot.categories, snapshot.lists).overShiftCap === true;
+      queueChange(block, labels, queue, today, snapshot.history.done, typed, snapshot.categories, snapshot.lists, latest)
+        .overShiftCap === true;
   }
   if (overShiftCap) dropShifts(queue);
 }
@@ -891,6 +932,9 @@ export function queueChange(
   // The user's lists (step 2d-2): to find the list an item goes on, and to
   // tell Claude about near-copies and items already there.
   lists: ChatList[] = [],
+  // The words of the user's newest message (wordKeys), step 2d-3: ticking
+  // something that's both a list item and an open task needs it to say which.
+  latest: Set<string> = new Set(),
 ): Queued {
   // Shifts from a schedule photo can go up to 20; other changes stop at 10.
   const isShift = call.name === "add_shift";
@@ -992,6 +1036,58 @@ export function queueChange(
     return {
       ok: queuedAny,
       message: `${notes.join(" ")} The app saves queued items after your reply. Don't queue them again.`,
+    };
+  }
+
+  if (call.name === "tick_list_items") {
+    const wanted = cleanListName(typeof input.list === "string" ? input.list : "");
+    const items = Array.isArray(input.items) ? input.items : [];
+    if (!wanted || items.length === 0) return fail("send the list's name and at least one item.");
+    const list = findSimilarList(wanted, lists.map((l, i) => ({ id: String(i), name: l.name, items: l.items })));
+    if (!list) {
+      return fail(`the user has no list called “${wanted}”, so nothing was ticked. Tell the user; don't tick a task instead.`);
+    }
+    const openTasks = [...labels.entries()];
+    const notes: string[] = [];
+    for (const raw of items) {
+      const text = cleanItemText(typeof raw === "string" ? raw : "");
+      const matches = list.items.filter((it) => itemKey(it.text) === itemKey(text));
+      const item = matches.find((it) => !it.tickedAt);
+      if (!text || !item) {
+        notes.push(
+          matches.length
+            ? `“${matches[0].text}” is already ticked on ${list.name}, so nothing to do; tell the user.`
+            : `“${String(raw)}” isn't on ${list.name}, so nothing was ticked (use the item as it's written on the list, or tell the user).`,
+        );
+        continue;
+      }
+      // "tick off milk" when there's also a task "Buy milk": ask first, unless
+      // their newest message says it's the list (or both).
+      const twin = openTasks.find(([, t]) => itemMatchesTask(item.text, t.title));
+      if (twin && !saysList(list.name, latest)) {
+        notes.push(
+          `“${item.text}” NOT ticked: it's on ${list.name} and there's also an open task ${twin[0]} ` +
+            `“${twin[1].title}”, and the user didn't say which. Tick nothing for it; ask whether they mean the ` +
+            `item on ${list.name}, the task, or both.`,
+        );
+        continue;
+      }
+      if (queue.filter((c) => !(c.kind === "add" && c.shift)).length >= MAX_CHANGES_PER_MESSAGE) {
+        notes.push(`“${item.text}” not queued: one message can make at most ${MAX_CHANGES_PER_MESSAGE} changes.`);
+        continue;
+      }
+      if (queue.some((c) => c.kind === "tick-item" && c.list === list.name && itemKey(c.text) === itemKey(item.text))) {
+        notes.push(`“${item.text}” is already queued.`);
+        continue;
+      }
+      const summary = describeTickItem(list.name, item.text);
+      queue.push({ kind: "tick-item", list: list.name, text: item.text, summary });
+      notes.push(`Queued: ${summary}.`);
+    }
+    const queuedAny = notes.some((n) => n.startsWith("Queued"));
+    return {
+      ok: queuedAny,
+      message: `${notes.join(" ")}${queuedAny ? " The app saves queued items after your reply. Don't queue them again." : ""}`,
     };
   }
 
@@ -1142,10 +1238,37 @@ export function queueChange(
   }
 
   if (call.name === "complete_task") {
+    // The other side of the same question: "tick off milk" with Milk still to
+    // get on a list. Ask first, unless their newest message says it's the task.
+    for (const l of lists) {
+      const item = l.items.find((it) => !it.tickedAt && itemMatchesTask(it.text, task.title));
+      if (item && !saysTask(task.title, item.text, latest)) {
+        return fail(
+          `“${task.title}” matches “${item.text}” on the user's ${l.name} list too, and they didn't say which. ` +
+            `Tick nothing; ask whether they mean the task, the item on ${l.name}, or both.`,
+        );
+      }
+    }
     return enqueue({ kind: "complete", taskId: task.id, summary: describeComplete(task) });
   }
 
   return fail(`there's no tool called ${call.name}.`);
+}
+
+// Ticking something that's both a list item and a task (step 2d-3): does the
+// user's newest message say which? "list", "both", or the list's name means
+// the list; "task", "both", or a word of the task's own ("buy" in "Buy milk")
+// means the task.
+const NOT_TELLING = new Set(["the", "and", "for", "with", "from", "off", "out", "tick", "done", "get", "got"]);
+function saysList(listName: string, latest: Set<string>): boolean {
+  if (latest.has("list") || latest.has("both")) return true;
+  const name = [...wordKeys(listName)];
+  return name.length > 0 && name.every((w) => latest.has(w));
+}
+function saysTask(title: string, itemText: string, latest: Set<string>): boolean {
+  if (latest.has("task") || latest.has("both")) return true;
+  const item = wordKeys(itemText);
+  return [...wordKeys(title)].some((w) => !item.has(w) && !NOT_TELLING.has(w) && latest.has(w));
 }
 
 // What's wrong with a shift's start and end times, or null if they're fine.

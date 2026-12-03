@@ -34,6 +34,7 @@ const jiti = createJiti(import.meta.url, {
   },
 });
 const ai = await jiti.import<typeof import("../src/lib/ai.ts")>(path.join(root, "src/lib/ai.ts"));
+const { wordKeys } = await jiti.import<typeof import("../src/lib/list-rules.ts")>(path.join(root, "src/lib/list-rules.ts"));
 const { ClaudeMeter } = await jiti.import<typeof import("../src/lib/claude.ts")>(path.join(root, "src/lib/claude.ts"));
 
 let failures = 0;
@@ -228,6 +229,68 @@ console.log("\nPart 1b: Lists in what Claude sees (no Claude)\n");
   const q7: ChatChange[] = [];
   run(q7, "add_list_items", { list: "Groceries", items: Array.from({ length: 12 }, (_, i) => `thing ${i + 1}`) });
   check("12 items in one message: only 10 are queued (the change limit)", q7.length === 10, `queued ${q7.length}`);
+}
+
+// Step 2d-3: ticking list items, and asking when a task matches too.
+{
+  const myLists = [
+    {
+      name: "Groceries",
+      items: [
+        { text: "Milk", tickedAt: null },
+        { text: "Bread", tickedAt: null },
+        { text: "Eggs", tickedAt: "2026-12-01T12:00:00.000Z" },
+      ],
+    },
+  ];
+  const call = (name: string, input: object) => ({ type: "tool_use", id: "t", name, input }) as never;
+  // `said`: the user's newest message. The made-up tasks include "Buy milk" (T2).
+  const run = (queue: ChatChange[], name: string, input: object, said: string) =>
+    ai.queueChange(call(name, input), labels, queue, undefined, [], undefined, undefined, myLists, wordKeys(said));
+
+  const q1: ChatChange[] = [];
+  run(q1, "tick_list_items", { list: "grocery", items: ["bread"] }, "got the bread");
+  check(
+    "an item with no matching task is ticked ('grocery' → Groceries)",
+    q1.length === 1 && q1[0].kind === "tick-item" && q1[0].summary === "Tick off “Bread” on Groceries",
+    JSON.stringify(q1),
+  );
+
+  const q2: ChatChange[] = [];
+  const asked = run(q2, "tick_list_items", { list: "Groceries", items: ["milk"] }, "tick off milk");
+  check(
+    "'tick off milk' with a 'Buy milk' task too: list item not ticked, Claude told to ask",
+    q2.length === 0 && !asked.ok && /didn't say which/.test(asked.message),
+    asked.message,
+  );
+  const q3: ChatChange[] = [];
+  const askedTask = run(q3, "complete_task", { task: "T2" }, "tick off milk");
+  check(
+    "…and the task isn't ticked either; Claude told to ask",
+    q3.length === 0 && !askedTask.ok && /didn't say which/.test(askedTask.message),
+    askedTask.message,
+  );
+
+  const q4: ChatChange[] = [];
+  run(q4, "tick_list_items", { list: "Groceries", items: ["milk"] }, "the grocery list one");
+  const q5: ChatChange[] = [];
+  run(q5, "complete_task", { task: "T2" }, "the task");
+  const q6: ChatChange[] = [];
+  run(q6, "tick_list_items", { list: "Groceries", items: ["milk"] }, "both");
+  run(q6, "complete_task", { task: "T2" }, "both");
+  check(
+    "after they say which ('the grocery list one' / 'the task' / 'both'), that one is ticked",
+    q4.length === 1 && q4[0].kind === "tick-item" && q5.length === 1 && q5[0].kind === "complete" && q6.length === 2,
+    JSON.stringify({ q4, q5, q6 }),
+  );
+
+  const q7: ChatChange[] = [];
+  const done = run(q7, "tick_list_items", { list: "Groceries", items: ["egg", "cheese"] }, "tick egg and cheese");
+  check(
+    "already-ticked and not-on-the-list items aren't queued, and Claude is told",
+    q7.length === 0 && /already ticked/.test(done.message) && /isn't on Groceries/.test(done.message),
+    done.message,
+  );
 }
 
 // `npm run check:chat-tools -- --free`: only the free parts above, no Claude.
