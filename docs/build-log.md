@@ -1685,3 +1685,33 @@ Short entries, added as each new step is finished and committed.
     through is cleared. Afterwards everything is back to normal, so the Add
     box and Chat keep double-tap word select. Lint and the production build
     pass; iPhone retest after the push.
+  - **iPhone retest passed:** holding rows (still and dragging, ticked rows
+    and the first row too) brought up no magnifier, highlight or Copy bubble
+    anywhere, title and "N left" line included. Double-tap select in the Add
+    box still works, and so does hold-drag with the keyboard open.
+
+- **Dec 3 — Drag to reorder done (Feature 3), with the README (3d).** List
+  items can now be put in my own order: press and hold on the iPhone, the ≡
+  grip or the keyboard on a computer. Built in four steps:
+  - **3a** gave every item a place in its list (database change), with
+    nothing looking different.
+  - **3b** added dragging on the computer.
+  - **3c** added press and hold on touch, then a fix for the iPhone's own
+    text selection.
+  - **3d** (this step) updates the README.
+
+  New items still go to the bottom, unticking puts an item back in its
+  dragged spot, ticked items stay newest-tick first, and there's no Undo for
+  a drag (drag it back instead).
+  - **What I tested by hand:** 6 computer tests (order unchanged after the
+    database change, where things land, mouse and keyboard dragging, and two
+    Tab-outline fixes found on the way), the Chrome phone-mode check, then
+    the iPhone tests and the retest after the text-selection fix, all
+    passed. The hold time went from 400 ms to 300 ms after the Chrome check
+    felt slow, and 300 ms felt right on the iPhone.
+  - **The README:** a new Lists section (adding and ticking, tidying with
+    Undo, your own order on iPhone and computer, and what can't happen by
+    accident). The top table mentions the order and dnd-kit, the `check:lists`
+    and `check:mcp` rows cover places and dragging, and the project layout
+    lists the Lists screens. No picture changes: the Lists screenshot is
+    from the iPhone, which shows no grips, so it's still accurate.

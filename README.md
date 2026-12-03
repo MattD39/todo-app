@@ -36,11 +36,11 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 
 |                  |                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What it does** | Tasks with due dates and times, priorities, categories, steps and repeats; Today, Upcoming, Lists and Calendar views; shopping-style lists you tick off and untick; notifications; installs on iPhone as a home-screen app |
+| **What it does** | Tasks with due dates and times, priorities, categories, steps and repeats; Today, Upcoming, Lists and Calendar views; shopping-style lists you tick off and untick, in your own order (press and hold to drag on iPhone); notifications; installs on iPhone as a home-screen app |
 | **AI features**  | Claude suggests steps for a task, answers questions about a task, and chats about your tasks and lists: adding, changing and ticking off when you clearly ask (with Undo), and asking when something could be a list item or a task |
 | **MCP server**   | Connect your own Claude (or Grok) to your tasks and lists: 12 tools (read, add, change, tick off, save a category, make a list; no delete), standard OAuth sign-in, per-user database isolation |
 | **Safety**       | Every user's data is isolated by the database itself (Postgres row-level security); per-user limits on Claude use and on changes; prompt-injection defences; automated checks for all of it |
-| **Stack**        | Next.js 16 (React 19, TypeScript), Tailwind CSS 4, Supabase (Postgres + Auth), Prisma 7, Claude API (Claude Haiku 5.5), MCP (`mcp-handler`), Vercel                                         |
+| **Stack**        | Next.js 16 (React 19, TypeScript), Tailwind CSS 4, Supabase (Postgres + Auth), Prisma 7, Claude API (Claude Haiku 5.5), MCP (`mcp-handler`), dnd-kit (drag and drop), Vercel |
 
 ---
 
@@ -113,6 +113,15 @@ There is deliberately **no delete tool**, for tasks or lists. Change tools are m
 - **Chat tab:** talk to Claude about your tasks and lists. It can add, change, clear or tick off tasks, add to your lists, make a list and tick items off, shown as ✓ lines with **Undo**. When "milk" could mean a list item or a task, it asks which one. It only acts on clear requests (a vague "ok?" is not a yes), never re-offers something you undid, keeps replying while you're on another tab, and never deletes.
 - **Per-user limits** (per minute, per day, and a daily spending cap measured from real token usage), with friendly messages for every kind of failure: offline, signed out (sign back in without losing what you typed), Claude busy, and so on.
 
+## Lists
+
+Shopping-style lists, like Groceries or Hardware store, separate from tasks.
+
+- **Add and tick:** type in the Add box at the top and tap a row to tick it. Ticked items move, greyed out, to the bottom. Adding something that's already ticked puts it back instead of making a copy ("egg" = "Eggs"), and nearly-same list names count as one list.
+- **Tidy up:** swipe left to delete, **Untick all** (for packing lists) or **Clear ticked**, each with **Undo**.
+- **Your own order:** on the iPhone, press and hold a row for a moment until it lifts, then drag it. On a computer, drag the **≡** grip, or use the keyboard (Tab to the grip, Space, the arrow keys, Space). New items go to the bottom, and an unticked item goes back to the spot you dragged it to.
+- **No accidents:** a quick tap ticks, but letting go after a hold never does. Scrolling or swiping never starts a drag. Holding a row never selects text or brings up the Copy menu.
+
 ## Notifications
 
 <p>
@@ -151,8 +160,8 @@ Besides hand-testing every feature, the project has automated checks:
 | Command                          | What it proves                                                                                                                                                                              | Cost                                                      |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `npm run test:rls`               | The database itself keeps users apart: no reading, changing, creating or handing over other users' rows, even with no filter in the query                                                   | free                                                      |
-| `npm run check:mcp`              | MCP sign-in refuses missing, fake and forged passes; every tool works, list tools included; "which one?" from both sides; another user's tasks and lists can't be touched, even by id; change limits shared by tasks and lists | free                                                      |
-| `npm run check:lists`            | List rules: near-same names count as one list, "egg" = "Eggs", A-to-Z order, the order of items (not ticked first, then ticked newest first)                                              | free                                                      |
+| `npm run check:mcp`              | MCP sign-in refuses missing, fake and forged passes; every tool works, list tools included; "which one?" from both sides; another user's tasks and lists can't be touched, even by id; change limits shared by tasks and lists; list items keep their place, and a drag is saved (only by the list's owner) | free                                                      |
+| `npm run check:lists`            | List rules: near-same names count as one list, "egg" = "Eggs", A-to-Z order, the order of items (not ticked in your order, then ticked newest first), and dragging to a new place | free                                                      |
 | `npm run check:limits`           | Claude usage limits and spending cap, including two requests at the same instant                                                                                                            | free                                                      |
 | `npm run check:errors`           | Each kind of Claude failure gets the right message                                                                                                                                          | free                                                      |
 | `npm run check:chat-tools`       | Real Claude requests: only asked-for fields change, vague replies change nothing, injected instructions are ignored, reminders are never claimed as set; list requests (adding, ticking, "which one?", task or list item) | fractions of a cent                                       |
@@ -211,7 +220,8 @@ src/app/            pages (Today, Upcoming, Lists, Calendar, Chat, and Done, ope
 src/app/api/mcp/    the MCP server
 src/lib/tasks.ts    all task reads and writes (always as the signed-in user)
 src/lib/lists.ts    all list reads and writes (same)
-src/lib/list-rules.ts  close names, plurals ("egg" = "Eggs"), item order, does an item match a task
+src/lib/list-rules.ts  close names, plurals ("egg" = "Eggs"), item order and moving an item, does an item match a task
+src/components/lists.tsx  the Lists screens: ticking, swipe to delete, drag to reorder
 src/lib/ai.ts       Claude features: prompts, tools, streaming
 src/lib/mcp/        MCP sign-in checks and tools (list tools in list-tools.ts)
 src/lib/usage.ts    per-user limits
