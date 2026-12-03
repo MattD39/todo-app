@@ -1524,3 +1524,14 @@ Short entries, added as each new step is finished and committed.
   - **Checks:** `check:mcp` has 9 new free checks (ticking, already ticked,
     not on the list, asking from both sides, a blank answer, each of list /
     task / both, another person's list), and all 60 checks pass.
+
+- **Dec 3 — Lists in the connector, part 4 (2e-4): task or list item?** The
+  same rule Chat uses (1B) is now in the descriptions of `add_task` and
+  `add_list_items`, which Claude and Grok read before using either tool. If
+  I name a list, it's a list item. With a date or time, it's a task. If it
+  clearly fits one of my lists, it goes on that list. If it's unclear, they
+  ask. Anything else is a task. The rule is written once and shared by both
+  tools.
+  - **Checks:** 1 new free check (both descriptions carry the rule); all 61
+    `check:mcp` checks and the 30 free Chat checks pass, and the production
+    build passes. Pushed with 2e-1 to 2e-3 (milestone 2).

@@ -55,6 +55,15 @@ const MAX_ITEMS_PER_CALL = 20;
 // used by complete_task (src/lib/mcp/tools.ts).
 export const USER_CHOSE = z.union([z.enum(["list", "task", "both"]), z.literal("")]).optional();
 
+// Task or list item? (rule 1B, the same as the Chat tab's.) In the
+// descriptions of add_task and add_list_items, which every app reads.
+export const TASK_OR_LIST =
+  "TASK OR LIST ITEM: when the user names one of their lists, it's a list item (add_list_items). When they " +
+  "don't name one: anything with a date or time is a task (\"buy milk tomorrow\"). Otherwise, if it clearly " +
+  "belongs on one of their lists (milk when they have Groceries: check list_lists), add it to that list and " +
+  "say which list. If it could go on more than one list, or you can't tell whether they mean a list item " +
+  "or a task, ask. Anything that isn't that kind of thing (\"call the dentist\") is a task.";
+
 const AFTER_TICK =
   "Tell the user briefly what was ticked. They can untick an item on the To-Do app's Lists tab.";
 
@@ -110,7 +119,8 @@ export function registerListTools(server: McpServer) {
         "already on the list and ticked is put back (unticked) instead of copied, and one already there and " +
         "not ticked is skipped. If the user has no list with that name, nothing is added: ask whether they'd " +
         "like a new list (create_list) and never add the items as tasks instead. Each item counts as one " +
-        "change towards the limits.",
+        "change towards the limits. " +
+        TASK_OR_LIST,
       inputSchema: z.object({
         list: z.string().max(MAX_LIST_NAME).describe("The list's name, as list_lists shows it."),
         items: z

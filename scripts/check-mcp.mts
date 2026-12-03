@@ -213,6 +213,14 @@ try {
     "reading tools are marked read-only; changing tools aren't (so Claude apps ask first)",
     all.every((t) => (t.annotations?.readOnlyHint === true) === readTools.includes(t.name)),
   );
+  // Step 2e-4: the task-or-list rule (1B) is in what every app reads.
+  const described = (name: string) =>
+    String((all.find((t) => t.name === name) as { description?: string } | undefined)?.description ?? "");
+  check(
+    "add_task and add_list_items both carry the task-or-list rule (1B)",
+    ["add_task", "add_list_items"].every((n) => /TASK OR LIST ITEM: .*date or time is a task.* ask\./.test(described(n))),
+    described("add_task"),
+  );
 
   const today = nowIn(TIME_ZONE).today;
   const tomorrow = addDays(today, 1);

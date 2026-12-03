@@ -35,7 +35,7 @@ import { listListsWithItems } from "../lists";
 import { getTimeZone } from "../timezone";
 import { countMcpChange, LimitError } from "../usage";
 import { asPassOwner } from "./auth";
-import { USER_CHOSE } from "./list-tools";
+import { TASK_OR_LIST, USER_CHOSE } from "./list-tools";
 
 // The tools Claude can use through the MCP server. Each one runs as the
 // signed-in user (asPassOwner) and goes through src/lib/tasks.ts, with the
@@ -259,7 +259,8 @@ export function registerChangeTools(server: McpServer) {
       title: "Add a task",
       description:
         "Adds a new task to the user's To-Do list. Only add what the user asked for. Work out dates from " +
-        "today's date in the user's time zone (list_open_tasks shows it). Leave out fields the user didn't mention.",
+        "today's date in the user's time zone (list_open_tasks shows it). Leave out fields the user didn't mention. " +
+        TASK_OR_LIST,
       inputSchema: z.object({
         title: z
           .string()
