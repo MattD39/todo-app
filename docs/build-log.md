@@ -1472,4 +1472,8 @@ Short entries, added as each new step is finished and committed.
     batteries" when I have Groceries and Hardware store).
   - **Checks:** the paid Chat check ran once for all of 2d (seeing lists,
     adding, ticking, asking about "milk", and these new rules) and every
-    check passed, including the 9 new list ones.
+    check passed, including the 9 new list ones. I passed all 4 tests (on
+    the computer with the dev server).
+
+- **Dec 3 — Lists tab moved next to Upcoming.** The tab bar now goes Today,
+  Upcoming, Lists, Calendar, Chat (Lists and Calendar swapped places).

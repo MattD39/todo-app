@@ -50,6 +50,13 @@ const TABS: { tab: Tab; label: string; path: string; icon: React.ReactNode }[] =
   },
   { tab: "upcoming", label: "Upcoming", path: "/upcoming", icon: <path d="M4 6h16M4 12h10M4 18h6" /> },
   {
+    tab: "lists",
+    label: "Lists",
+    path: "/lists",
+    // A checklist: two ticked lines and one open one.
+    icon: <path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M4 17.5h2M10 6h11M10 12h11M10 18h11" />,
+  },
+  {
     tab: "calendar",
     label: "Calendar",
     path: "/calendar",
@@ -59,13 +66,6 @@ const TABS: { tab: Tab; label: string; path: string; icon: React.ReactNode }[] =
         <path d="M3 10h18M8 3v4M16 3v4" />
       </>
     ),
-  },
-  {
-    tab: "lists",
-    label: "Lists",
-    path: "/lists",
-    // A checklist: two ticked lines and one open one.
-    icon: <path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M4 17.5h2M10 6h11M10 12h11M10 18h11" />,
   },
   {
     tab: "chat",
