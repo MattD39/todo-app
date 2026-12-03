@@ -1488,3 +1488,21 @@ Short entries, added as each new step is finished and committed.
   - **Checks:** `check:mcp` has 7 new free checks (no lists, all lists, one
     list, a blank name, a list I don't have, another person's list staying
     hidden even by name, and clean-up), and all of them pass.
+
+- **Dec 3 — Lists in the connector, part 2 (2e-2): adding items and making
+  lists.** Two new connector tools, using the same saving code as Chat:
+  - **`add_list_items`:** adds items to a list found by a close name.
+    Capitals and plurals don't matter ("egg" = Eggs). A ticked item is put
+    back instead of copied, and one that's already there and not ticked is
+    skipped with a note. For a list I don't have, nothing is added and the
+    answer tells Claude or Grok to ask me about making it, never to add
+    tasks instead. The answer shows the list as it is now.
+  - **`create_list`:** only when I ask for one. A nearly-same name makes no
+    copy; it says to use my existing list.
+  - **Limits:** each item is one change, counted together with task changes
+    (20 a minute, 200 a day). If a call reaches the limit partway, the items
+    before it are saved and the rest are listed as not saved. Up to 20 items
+    per call. No delete tool, no database change.
+  - **Checks:** `check:mcp` has 9 new free checks (adding, putting back,
+    skipping, a blank item, a list I don't have, no copies, a new list,
+    another person's list, and the shared limit), and all 51 checks pass.

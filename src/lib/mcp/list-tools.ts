@@ -2,10 +2,21 @@ import "server-only";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { describeLists } from "../ai";
+import { applyChanges, describeAddItem, describeCreateList } from "../chat-changes";
 import { formatDay, formatTime, nowIn } from "../dates";
-import { cleanListName, findSimilarList, MAX_LIST_NAME } from "../list-rules";
+import {
+  checkItemText,
+  checkListName,
+  cleanItemText,
+  cleanListName,
+  findSimilarList,
+  itemKey,
+  MAX_LIST_NAME,
+  planAdd,
+} from "../list-rules";
 import { listListsWithItems, type ListDetail } from "../lists";
 import { getTimeZone } from "../timezone";
+import { countMcpChange, LimitError } from "../usage";
 import { asPassOwner } from "./auth";
 
 // The connector's tools for Lists (Feature 2, step 2e): things that aren't
@@ -26,6 +37,20 @@ const READ_ONLY = {
   idempotentHint: true,
   openWorldHint: false,
 };
+// Changes the user's data: apps ask the user first (unless told to always allow).
+const ADDS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+
+// Most items one call can add (the per-minute change limit is 20 anyway).
+const MAX_ITEMS_PER_CALL = 20;
+
+const AFTER_CHANGE =
+  "Tell the user briefly what changed. There's no delete tool: something added by mistake can be deleted on " +
+  "the To-Do app's Lists tab.";
 
 export function registerListTools(server: McpServer) {
   server.registerTool(
@@ -62,6 +87,127 @@ export function registerListTools(server: McpServer) {
           );
         }
         return text(`${header}\n\n${DATA_NOTE}\n\n${oneList(list)}`);
+      }),
+  );
+
+  server.registerTool(
+    "add_list_items",
+    {
+      title: "Add items to a list",
+      description:
+        "Adds items to one of the user's lists (see list_lists), by the list's name: a close name works " +
+        "(\"grocery\" finds Groceries). Capitals and simple plurals don't matter (\"egg\" = Eggs): an item " +
+        "already on the list and ticked is put back (unticked) instead of copied, and one already there and " +
+        "not ticked is skipped. If the user has no list with that name, nothing is added: ask whether they'd " +
+        "like a new list (create_list) and never add the items as tasks instead. Each item counts as one " +
+        "change towards the limits.",
+      inputSchema: z.object({
+        list: z.string().max(MAX_LIST_NAME).describe("The list's name, as list_lists shows it."),
+        items: z
+          .array(z.string())
+          .min(1)
+          .max(MAX_ITEMS_PER_CALL)
+          .describe('The items, each as the user said it, like "milk" or "2 x bread".'),
+      }),
+      annotations: ADDS,
+    },
+    async (input, ctx) =>
+      asPassOwner(ctx.http?.authInfo, async () => {
+        const lists = await listListsWithItems();
+        const wanted = cleanListName(input.list);
+        const list = wanted ? findSimilarList(wanted, lists) : null;
+        if (!list) {
+          const names = lists.map((l) => `“${l.name}”`).join(", ") || "none";
+          return text(
+            `Nothing added: the user has no list called “${wanted}”. Their lists: ${names}. Don't add these as ` +
+              "tasks. If they meant one of those lists, use its name; otherwise ask whether they'd like a new " +
+              "list called that (make it with create_list only if they say yes).",
+            true,
+          );
+        }
+        const done: string[] = [];
+        const skipped: string[] = [];
+        const seen = new Set<string>();
+        let limitHit: string | null = null;
+        for (const raw of input.items) {
+          const itemText = cleanItemText(raw);
+          if (limitHit) {
+            skipped.push(`“${itemText || raw}”: not saved, the change limit was reached.`);
+            continue;
+          }
+          // Refused for bad input, already there or sent twice: not counted.
+          const problem = checkItemText(itemText);
+          if (problem) {
+            skipped.push(`“${raw}”: ${problem}`);
+            continue;
+          }
+          if (seen.has(itemKey(itemText))) continue; // the same item twice in one call
+          seen.add(itemKey(itemText));
+          const plan = planAdd(itemText, list.items);
+          if (plan.kind === "already") {
+            skipped.push(`“${plan.item.text}” is already on ${list.name} (not ticked), so nothing to do.`);
+            continue;
+          }
+          try {
+            await countMcpChange();
+          } catch (error) {
+            if (!(error instanceof LimitError)) throw error;
+            limitHit = error.message;
+            skipped.push(`“${itemText}”: not saved, the change limit was reached.`);
+            continue;
+          }
+          const [result] = await applyChanges([
+            { kind: "add-item", list: list.name, text: itemText, summary: describeAddItem(list.name, itemText) },
+          ]);
+          if (result.ok) done.push(result.summary);
+          else skipped.push(`“${itemText}”: not saved. ${result.error}`);
+        }
+        const now = (await listListsWithItems()).find((l) => l.id === list.id);
+        const parts = [];
+        if (done.length) parts.push(`Done:\n${done.map((d) => `- ${d}`).join("\n")}`);
+        if (skipped.length) parts.push(`Not added:\n${skipped.map((d) => `- ${d}`).join("\n")}`);
+        if (limitHit) parts.push(`Limit: ${limitHit}`);
+        if (now) parts.push(`${DATA_NOTE}\n\nThe list now:\n${oneList(now)}`);
+        parts.push(AFTER_CHANGE);
+        return text(parts.join("\n\n"), done.length === 0);
+      }),
+  );
+
+  server.registerTool(
+    "create_list",
+    {
+      title: "Make a new list",
+      description:
+        "Makes a new, empty list. Use it ONLY when the user asks for a new list (or says yes when you ask). " +
+        "If they already have a list with nearly the same name (\"grocery\" vs Groceries), no copy is made: " +
+        "use that list instead.",
+      inputSchema: z.object({
+        name: z.string().max(MAX_LIST_NAME).describe('The new list\'s name, like "Packing".'),
+      }),
+      annotations: ADDS,
+    },
+    async (input, ctx) =>
+      asPassOwner(ctx.http?.authInfo, async () => {
+        const name = cleanListName(input.name);
+        const problem = checkListName(name);
+        if (problem) return text(`Not made: ${problem}`, true);
+        const similar = findSimilarList(name, await listListsWithItems());
+        if (similar) {
+          return text(
+            `Not made: the user already has a list called “${similar.name}”, so no copy was made. Use that list ` +
+              `(add items to “${similar.name}”), and tell the user you're using their existing list.`,
+            true,
+          );
+        }
+        try {
+          await countMcpChange();
+        } catch (error) {
+          if (error instanceof LimitError) return text(`Not made: ${error.message}`, true);
+          throw error;
+        }
+        const [result] = await applyChanges([{ kind: "create-list", name, summary: describeCreateList(name) }]);
+        if (!result.ok) return text(`Not made: ${result.error}`, true);
+        return text(`Done: ${result.summary}. It's empty; add items with add_list_items.\n\n${AFTER_CHANGE}`);
       }),
   );
 }

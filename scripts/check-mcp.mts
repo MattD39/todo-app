@@ -9,14 +9,14 @@
 //   sign in" details are right.
 // Part 2 sends real MCP requests through the real tools for a MADE-UP test
 //   user (not you), as if that user had signed in: add, list, change, clear,
-//   tick off, read lists, including blank ("") values. (Sign-in itself is Part 1's job,
+//   tick off, read and add to lists, make a list, including blank ("") values. (Sign-in itself is Part 1's job,
 //   so here the test user's pass is accepted directly.)
 // Part 3 checks safety: the test user can't see or change a second made-up
 //   person's task or list, even knowing its real id or name. The database rules hold on this
 //   route too.
 // Part 4 checks the change limits: 20 changes a minute and 200 a day per
 //   person; reading is never limited, and changes refused for bad input don't
-//   count.
+//   count. Each list item is one change, counted together with task changes.
 // Only the two made-up people's rows are created and deleted (at the start
 // and the end); your own tasks are never touched or shown. Exits with an
 // error if any check fails.
@@ -194,9 +194,11 @@ try {
   const all = await listTools(handler, TEST_PASS);
   const names = all.map((t) => t.name).sort();
   const expected = [
+    "add_list_items",
     "add_task",
     "clear_fields",
     "complete_task",
+    "create_list",
     "get_task",
     "list_finished",
     "list_lists",
@@ -204,7 +206,7 @@ try {
     "save_category",
     "update_task",
   ];
-  check("exactly the 9 planned tools, and no delete tool", JSON.stringify(names) === JSON.stringify(expected), names.join(", "));
+  check("exactly the 11 planned tools, and no delete tool", JSON.stringify(names) === JSON.stringify(expected), names.join(", "));
   const readTools = ["get_task", "list_finished", "list_lists", "list_open_tasks"];
   check(
     "reading tools are marked read-only; changing tools aren't (so Claude apps ask first)",
@@ -255,6 +257,45 @@ try {
     /no list called “Camping”/.test(noSuch.text) && /“Groceries”, “Packing”/.test(noSuch.text) && /unless they ask/.test(noSuch.text),
     noSuch.text,
   );
+
+  // Lists (step 2e-2): adding items and making lists.
+  const itemsOf = async (listId: string) =>
+    (
+      await owner.query(`SELECT text, "tickedAt" FROM "ListItem" WHERE "listId" = $1 ORDER BY text`, [listId])
+    ).rows.map((r) => `${r.text}${r.tickedAt ? " (ticked)" : ""}`);
+  const addedItems = await call("add_list_items", { list: "grocery", items: ["bread", "egg", "milk", "Tea", "tea"] });
+  check(
+    "add_list_items: new items added, a ticked one put back ('egg' = Eggs), one already there skipped, a repeat ignored",
+    !addedItems.isError &&
+      /Add “bread” to Groceries/.test(addedItems.text) &&
+      /“Eggs” is back on Groceries/.test(addedItems.text) &&
+      /“Milk” is already on Groceries/.test(addedItems.text) &&
+      JSON.stringify(await itemsOf(groceriesId)) === JSON.stringify(["bread", "Eggs", "Milk", "Tea"]),
+    `${addedItems.text} / ${JSON.stringify(await itemsOf(groceriesId))}`,
+  );
+  check("…and the answer shows the list as it is now", /The list now:\nGroceries \(a list, not tasks\):/.test(addedItems.text), addedItems.text);
+  const badItem = await call("add_list_items", { list: "Groceries", items: ["   ", "jam"] });
+  check(
+    "a blank item is skipped with a reason; the others are still added",
+    !badItem.isError && /Add “jam” to Groceries/.test(badItem.text) && /Not added:/.test(badItem.text),
+    badItem.text,
+  );
+  const unknownList = await call("add_list_items", { list: "Camping", items: ["tent"] });
+  const { rows: listCount } = await owner.query(`SELECT count(*)::int AS n FROM "List" WHERE "userId" = $1`, [TEST_USER]);
+  check(
+    "a list they don't have: nothing added or made, told not to add tasks and to ask about a new list",
+    unknownList.isError && /no list called “Camping”/.test(unknownList.text) && /Don't add these as tasks/.test(unknownList.text) && listCount[0].n === 2,
+    unknownList.text,
+  );
+  const nearCopy = await call("create_list", { name: "grocery" });
+  check(
+    "create_list with a nearly-same name makes no copy and says to use the existing list",
+    nearCopy.isError && /already has a list called “Groceries”/.test(nearCopy.text),
+    nearCopy.text,
+  );
+  const madeList = await call("create_list", { name: "Camping" });
+  const { rows: camping } = await owner.query(`SELECT name FROM "List" WHERE "userId" = $1 AND name = 'Camping'`, [TEST_USER]);
+  check("create_list makes a new, empty list", !madeList.isError && /New list “Camping”/.test(madeList.text) && camping.length === 1, madeList.text);
 
   // Blank values ("") for optional fields count as "not given".
   const added = await call("add_task", {
@@ -397,6 +438,13 @@ try {
     !myLists.text.includes("Secret") && /no list called “Secret list”/.test(byName.text),
     `${myLists.text} / ${byName.text}`,
   );
+  const addToTheirs = await call("add_list_items", { list: "Secret list", items: ["sneaky"] });
+  const { rows: sneaky } = await owner.query(`SELECT count(*)::int AS n FROM "ListItem" WHERE text = 'sneaky'`);
+  check(
+    "and items can't be added to it",
+    addToTheirs.isError && /no list called “Secret list”/.test(addToTheirs.text) && sneaky[0].n === 0,
+    addToTheirs.text,
+  );
 
   // ─── Part 4: change limits ─────────────────────────────────────────────────
   console.log("\nPart 4: change limits (20 a minute, 200 a day; reading unlimited)\n");
@@ -433,6 +481,25 @@ try {
   await addPastUses(1, "chat", 0.15); // the Chat tab's daily spending cap is used up
   const capped = await call("add_task", { title: "Spending cap test" });
   check("the Chat tab's spending cap doesn't block changes through Claude (they cost nothing)", !capped.isError, capped.text);
+
+  // Lists (step 2e-2): each item is one change, counted together with task
+  // changes. After 18 task changes this minute, only 2 of 4 items fit.
+  await resetUsage();
+  for (let i = 1; i <= 18; i++) await call("add_task", { title: `Shared limit ${i}` });
+  const partway = await call("add_list_items", { list: "Groceries", items: ["Limit A", "Limit B", "Limit C", "Limit D"] });
+  const { rows: fitted } = await owner.query(
+    `SELECT text FROM "ListItem" WHERE "listId" = $1 AND text LIKE 'Limit %' ORDER BY text`,
+    [groceriesId],
+  );
+  check(
+    "list items share the task tools' limit: the items before it are saved, the rest are listed as not saved",
+    !partway.isError &&
+      JSON.stringify(fitted.map((r) => r.text)) === JSON.stringify(["Limit A", "Limit B"]) &&
+      /“Limit C”: not saved, the change limit was reached/.test(partway.text) &&
+      /“Limit D”: not saved/.test(partway.text) &&
+      /Wait about \d+ seconds?/.test(partway.text),
+    partway.text,
+  );
 } finally {
   await cleanUp();
   const { rows } = await owner.query(`SELECT count(*)::int AS n FROM "Task" WHERE "userId" IN ($1, $2)`, [
