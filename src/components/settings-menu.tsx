@@ -16,8 +16,8 @@ import { startSettingsLoad } from "./settings-load";
 import type { SettingsLoad } from "@/app/settings-actions";
 
 // The gear button in each screen's header, and the settings sheet it opens.
-// The sheet holds your account (Sign out, Sign out of all devices),
-// Notifications, Categories and Recently deleted.
+// The sheet holds Notifications, Categories, Recently deleted, and last
+// your account (Sign out, Sign out of all devices).
 export function SettingsButton({ email }: { email: string }) {
   // While the sheet is open: everything it shows, loading in one request
   // that starts with the tap (settings-load.ts). null = closed.
@@ -161,7 +161,14 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
               ref={settingsScrollRef}
               className="min-h-0 overflow-y-auto overscroll-contain px-[max(16px,env(safe-area-inset-left,0px))] pb-[calc(20px+env(safe-area-inset-bottom,0px))]"
             >
-              <section aria-labelledby="account-heading" className="rounded-[14px] border border-line bg-surface p-4">
+              <NotificationsSection load={load} />
+
+              <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
+              <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />
+
+              {/* Account last (step 3d): signing out is rarely needed, so it sits
+                  below the everyday settings. */}
+              <section aria-labelledby="account-heading" className="mt-3.5 rounded-[14px] border border-line bg-surface p-4">
                 <h3
                   id="account-heading"
                   className="font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase"
@@ -193,11 +200,6 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
                   </p>
                 )}
               </section>
-
-              <NotificationsSection load={load} />
-
-              <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
-              <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />
             </div>
           </div>
         )}

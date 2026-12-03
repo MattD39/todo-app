@@ -1739,3 +1739,12 @@ Short entries, added as each new step is finished and committed.
     iPhone showed on the computer). The production build passes. My iPhone
     check agreed with the measurements: the first open after a quiet spell
     is slow, later opens are fast.
+
+- **Dec 3 — Sign-out at the bottom of Settings (3d).** The Account box (who
+  I'm signed in as, Sign out, Sign out of all devices) was the first thing
+  in Settings, though it's the part I need least. It's now last, below
+  Notifications, Categories and Recently deleted. The buttons and their
+  "Are you sure?" boxes work exactly as before.
+  - **Tested:** passed on the computer (Notifications first, Account last;
+    both Cancels kept me signed in; confirming Sign out took me to the
+    sign-in page). The production build passes.

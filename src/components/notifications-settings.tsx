@@ -128,7 +128,7 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
   const buttonStyle = "mt-3 w-full rounded-xl border border-line bg-bg p-3 font-bold disabled:opacity-50";
 
   return (
-    <section aria-labelledby="notifications-heading" className="mt-3.5 rounded-[14px] border border-line bg-surface p-4">
+    <section aria-labelledby="notifications-heading" className="rounded-[14px] border border-line bg-surface p-4">
       <h3
         id="notifications-heading"
         className="font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase"
