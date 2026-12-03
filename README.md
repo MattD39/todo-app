@@ -6,13 +6,15 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/today.png" width="200" alt="Today screen: an overdue task, three due today with times and repeats, and tasks with no date, each with its priority and category"></td>
-    <td><img src="docs/screenshots/task.png" width="200" alt="Editing a task: six steps suggested by Claude, one ticked off, with Suggest steps and Ask Claude below"></td>
-    <td><img src="docs/screenshots/chat.png" width="200" alt="Chat tab: asked to add a task and tick one off, Claude does both and shows each change with an Undo button"></td>
-    <td><img src="docs/screenshots/calendar.png" width="200" alt="Calendar: December with dots on days that have tasks, and the picked day's task listed below"></td>
+    <td><img src="docs/screenshots/today.png" width="160" alt="Today screen: an overdue task, three due today with times and repeats, and tasks with no date, each with its priority and category"></td>
+    <td><img src="docs/screenshots/lists.png" width="160" alt="A Groceries list: five items to get with an Add box above, and a Ticked section at the bottom with bread greyed out and crossed off, plus Untick all and Clear ticked"></td>
+    <td><img src="docs/screenshots/task.png" width="160" alt="Editing a task: six steps suggested by Claude, one ticked off, with Suggest steps and Ask Claude below"></td>
+    <td><img src="docs/screenshots/chat.png" width="160" alt="Chat tab: asked to add a task and tick one off, Claude does both and shows each change with an Undo button"></td>
+    <td><img src="docs/screenshots/calendar.png" width="160" alt="Calendar: December with dots on days that have tasks, and the picked day's task listed below"></td>
   </tr>
   <tr>
     <td align="center"><b>Today</b><br>overdue first, then by priority</td>
+    <td align="center"><b>Lists</b><br>ticked items greyed at the bottom</td>
     <td align="center"><b>Claude suggests steps</b></td>
     <td align="center"><b>Chat changes tasks</b><br>each with Undo</td>
     <td align="center"><b>Calendar</b><br>faint dots = later repeats</td>
@@ -34,9 +36,9 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 
 |                  |                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What it does** | Tasks with due dates and times, priorities, categories, steps and repeats; Today, Upcoming, Calendar and Done views; notifications; installs on iPhone as a home-screen app                 |
-| **AI features**  | Claude suggests steps for a task, answers questions about a task, and chats about your whole list, adding, changing and ticking off tasks when you clearly ask (with Undo)                  |
-| **MCP server**   | Connect your own Claude to your list: 8 tools (read, add, change, tick off, save a category; no delete), standard OAuth sign-in, per-user database isolation                                |
+| **What it does** | Tasks with due dates and times, priorities, categories, steps and repeats; Today, Upcoming, Lists and Calendar views; shopping-style lists you tick off and untick; notifications; installs on iPhone as a home-screen app |
+| **AI features**  | Claude suggests steps for a task, answers questions about a task, and chats about your tasks and lists: adding, changing and ticking off when you clearly ask (with Undo), and asking when something could be a list item or a task |
+| **MCP server**   | Connect your own Claude (or Grok) to your tasks and lists: 12 tools (read, add, change, tick off, save a category, make a list; no delete), standard OAuth sign-in, per-user database isolation |
 | **Safety**       | Every user's data is isolated by the database itself (Postgres row-level security); per-user limits on Claude use and on changes; prompt-injection defences; automated checks for all of it |
 | **Stack**        | Next.js 16 (React 19, TypeScript), Tailwind CSS 4, Supabase (Postgres + Auth), Prisma 7, Claude API (Claude Haiku 5.5), MCP (`mcp-handler`), Vercel                                         |
 
@@ -44,13 +46,19 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 
 ## The MCP server: use your to-do list from inside Claude
 
-[MCP (Model Context Protocol)](https://modelcontextprotocol.io) is the open standard for giving AI assistants new tools. This app runs an MCP server at `/api/mcp`, so anyone with an account can say to their own Claude things like _"What's due this week?"_ or _"Add 'book dentist' for Friday at 9"_ and Claude does it in their list.
+[MCP (Model Context Protocol)](https://modelcontextprotocol.io) is the open standard for giving AI assistants new tools. This app runs an MCP server at `/api/mcp`, so anyone with an account can say to their own Claude things like _"What's due this week?"_, _"Add 'book dentist' for Friday at 9"_ or _"Add eggs to my groceries"_ and Claude does it in their app.
 
 ### Connecting it (claude.ai)
 
 1. Go to **Settings → Plugins → Connectors**, then **Browse plugins → Add custom connector**, and enter the URL `https://mattd-tasks.vercel.app/api/mcp`. (Menu names can vary by Claude plan.)
 2. Claude sends you to the app's own **"Allow Claude to use your To-Do list?"** page. Sign in, check what it may do, press **Allow**.
 3. In any chat, switch on the To-Do connector. It also works in the Claude iPhone app.
+
+### Connecting it (Grok)
+
+Add a custom connector in Grok with the same URL, `https://mattd-tasks.vercel.app/api/mcp`. No headers are needed: Grok signs in through the same sign-in and **"Allow?"** pages as Claude.
+
+> **Note for Grok users:** after new tools are added to the app, Grok may keep its old tool list. Remove the To-Do connector in Grok, add it again with the same URL, then start a new chat. Claude picks up new tools by itself.
 
 ### The tools
 
@@ -59,13 +67,21 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 | `list_open_tasks` | Open tasks, filterable by today / overdue / upcoming / no date, and by category | read   |
 | `get_task`        | One task in full: notes and steps                                               | read   |
 | `list_finished`   | What you finished in the last 1–31 days                                         | read   |
-| `add_task`        | Add a task (date, time, priority, category, repeat, notes)                      | change |
+| `add_task`        | Add a task (date, time, priority, category, repeat, notes); not a list item: follows the task-or-list rule | change |
 | `update_task`     | Change only the fields asked for (moving the day keeps the time)                | change |
 | `clear_fields`    | Remove a date, time, category or repeat, only when explicitly asked             | change |
-| `complete_task`   | Tick off (a repeating task moves to its next date)                              | change |
+| `complete_task`   | Tick off (a repeating task moves to its next date); asks which one if a list item matches too | change |
 | `save_category`   | Save a category to your list, only after you say yes when Claude asks           | change |
+| `list_lists`      | All your lists with what's left and what's ticked, or one list by a close name  | read   |
+| `add_list_items`  | Add items to a list (a ticked item is put back; "egg" = "Eggs", so no copies)   | change |
+| `create_list`     | Make a new list, only when asked; a near-same name uses the list you have       | change |
+| `tick_list_items` | Tick items off a list; asks which one if an open task matches too               | change |
 
-There is deliberately **no delete tool**. Change tools are marked as changing data, so Claude apps ask the user before using them. All dates use each user's own time zone.
+**Task or list item?** Both `add_task` and `add_list_items` carry the same rule the in-app Chat uses. If you name a list, it's a list item. With a date or time, it's a task. If it clearly fits one of your lists (milk when you have Groceries), it goes on that list and Claude says which. If it's unclear, Claude asks. Anything else is a task.
+
+**Which one?** When "milk" is on Groceries and there's also an open task "Buy milk", neither tool ticks anything until you've said which you mean. Claude asks you, then passes your answer back in a `user_chose` box (list, task or both).
+
+There is deliberately **no delete tool**, for tasks or lists. Change tools are marked as changing data, so Claude apps ask the user before using them. All dates use each user's own time zone.
 
 ### How it's kept safe
 
@@ -83,9 +99,9 @@ There is deliberately **no delete tool**. Change tools are marked as changing da
 
 - **Standard OAuth 2.1 sign-in.** Supabase Auth issues the login passes. The app's own consent page shows which app is asking, which account, what it can do and where you'll be sent back. A protected-resource metadata endpoint (`/.well-known/oauth-protected-resource`) tells Claude where to sign in.
 - **Every request is verified.** The pass must be signed by this project, unexpired, issued to an app the user allowed, and still valid with Supabase (revoked access stops at once).
-- **The database enforces isolation.** Each tool runs as the signed-in user through the same code as the app's own buttons. Postgres row-level security means even a bug can't return someone else's rows: another person's task id behaves exactly like one that doesn't exist.
+- **The database enforces isolation.** Each tool runs as the signed-in user through the same code as the app's own buttons. Postgres row-level security means even a bug can't return someone else's rows: another person's task id behaves exactly like one that doesn't exist, and another person's lists can't be read, added to or ticked.
 - **Same rules as the app.** The tools reuse the in-app Chat tab's validation, so Claude can only change the fields it was asked to change.
-- **Limits.** 20 changes a minute and 200 a day per person, so a confused Claude conversation can't flood a list. Reading is unlimited.
+- **Limits.** 20 changes a minute and 200 a day per person, tasks and list items counted together, so a confused Claude conversation can't flood a list. If the limit is reached partway, the items before it are saved and the rest are listed as not saved. Reading is unlimited.
 - **Prompt-injection defence.** Task text is always marked as the user's own words, never instructions.
 
 ---
@@ -94,7 +110,7 @@ There is deliberately **no delete tool**. Change tools are marked as changing da
 
 - **Suggest steps** breaks a task into a checklist.
 - **Ask Claude** answers a question about one task, streamed word by word.
-- **Chat tab:** talk to Claude about your whole list. It can add, change, clear or tick off tasks, shown as ✓ lines with **Undo**. It only acts on clear requests (a vague "ok?" is not a yes), never re-offers something you undid, keeps replying while you're on another tab, and never deletes.
+- **Chat tab:** talk to Claude about your tasks and lists. It can add, change, clear or tick off tasks, add to your lists, make a list and tick items off, shown as ✓ lines with **Undo**. When "milk" could mean a list item or a task, it asks which one. It only acts on clear requests (a vague "ok?" is not a yes), never re-offers something you undid, keeps replying while you're on another tab, and never deletes.
 - **Per-user limits** (per minute, per day, and a daily spending cap measured from real token usage), with friendly messages for every kind of failure: offline, signed out (sign back in without losing what you typed), Claude busy, and so on.
 
 ## Notifications
@@ -135,10 +151,11 @@ Besides hand-testing every feature, the project has automated checks:
 | Command                          | What it proves                                                                                                                                                                              | Cost                                                      |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `npm run test:rls`               | The database itself keeps users apart: no reading, changing, creating or handing over other users' rows, even with no filter in the query                                                   | free                                                      |
-| `npm run check:mcp`              | MCP sign-in refuses missing, fake and forged passes; every tool works; another user's task can't be touched even by id; change limits                                                       | free                                                      |
+| `npm run check:mcp`              | MCP sign-in refuses missing, fake and forged passes; every tool works, list tools included; "which one?" from both sides; another user's tasks and lists can't be touched, even by id; change limits shared by tasks and lists | free                                                      |
+| `npm run check:lists`            | List rules: near-same names count as one list, "egg" = "Eggs", A-to-Z order, the order of items (not ticked first, then ticked newest first)                                              | free                                                      |
 | `npm run check:limits`           | Claude usage limits and spending cap, including two requests at the same instant                                                                                                            | free                                                      |
 | `npm run check:errors`           | Each kind of Claude failure gets the right message                                                                                                                                          | free                                                      |
-| `npm run check:chat-tools`       | Real Claude requests: only asked-for fields change, vague replies change nothing, injected instructions are ignored, reminders are never claimed as set                                     | fractions of a cent                                       |
+| `npm run check:chat-tools`       | Real Claude requests: only asked-for fields change, vague replies change nothing, injected instructions are ignored, reminders are never claimed as set; list requests (adding, ticking, "which one?", task or list item) | fractions of a cent                                       |
 | `npm run check:claude`           | A basic live Claude call and an injection test                                                                                                                                              | fractions of a cent                                       |
 | `npm run check:photos`           | Photo to schedule: only real photos under the size limit, and the shift rules (weekday matches the date, no past days, no duplicates, at most 20); then Claude reads made-up work schedules | free part (`-- --free`), then about half a cent per photo |
 | `npm run check:batch-delete`     | Deleting many tasks at once: each lands in Recently deleted, Undo brings the whole batch back, another user's tasks are never touched                                                       | free                                                      |
@@ -190,11 +207,13 @@ For scheduled notifications, the timer migration turns on Supabase's `pg_cron` a
 ## Project layout
 
 ```
-src/app/            pages (Today, Upcoming, Calendar, Done, Chat), API routes, OAuth consent page
+src/app/            pages (Today, Upcoming, Lists, Calendar, Chat, and Done, opened from Today), API routes, OAuth consent page
 src/app/api/mcp/    the MCP server
 src/lib/tasks.ts    all task reads and writes (always as the signed-in user)
+src/lib/lists.ts    all list reads and writes (same)
+src/lib/list-rules.ts  close names, plurals ("egg" = "Eggs"), item order, does an item match a task
 src/lib/ai.ts       Claude features: prompts, tools, streaming
-src/lib/mcp/        MCP sign-in checks and tools
+src/lib/mcp/        MCP sign-in checks and tools (list tools in list-tools.ts)
 src/lib/usage.ts    per-user limits
 src/lib/push*.ts, notify-rules.ts, reminder-hint.ts
                     notifications: devices and sending, who gets what when, the editor's hint

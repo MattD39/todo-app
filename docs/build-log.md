@@ -1535,3 +1535,23 @@ Short entries, added as each new step is finished and committed.
   - **Checks:** 1 new free check (both descriptions carry the rule); all 61
     `check:mcp` checks and the 30 free Chat checks pass, and the production
     build passes. Pushed with 2e-1 to 2e-3 (milestone 2).
+  - **Tested live:** all 6 tests passed in both claude.ai and Grok (seeing
+    lists, adding and making a list, ticking, "which one?" answered from
+    the list side and from the task side, and task or list item).
+  - **Found while testing:** Grok kept its old tool list and couldn't see my
+    lists until I removed the To-Do connector in Grok, added it again (same
+    URL, no headers) and started a new chat. Claude picked up the new tools
+    by itself.
+
+- **Dec 3 — README for Lists (2f).** The README now covers Lists everywhere
+  it was out of date: the top table (Lists view, Chat and the connector
+  work with lists, 12 tools, works in Grok too), the connector's tool table
+  (4 new list tools; `add_task` and `complete_task` updated), short notes on
+  the task-or-list rule and "which one?", the safety and limits notes, the
+  Chat tab, the Testing table (`check:lists` added, `check:mcp` and
+  `check:chat-tools` updated) and the project layout. New: how to connect
+  Grok, with a note that Grok may need the connector removed and added again
+  after new tools come out. A Lists screenshot (my Groceries list, with
+  ticked items greyed out at the bottom) joins the pictures at the top, and
+  all five are now a little smaller so they fit on one line on GitHub. No
+  code change.
