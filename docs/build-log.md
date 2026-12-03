@@ -1506,3 +1506,21 @@ Short entries, added as each new step is finished and committed.
   - **Checks:** `check:mcp` has 9 new free checks (adding, putting back,
     skipping, a blank item, a list I don't have, no copies, a new list,
     another person's list, and the shared limit), and all 51 checks pass.
+
+- **Dec 3 — Lists in the connector, part 3 (2e-3): ticking items off.**
+  New connector tool `tick_list_items`: ticks items on a list found by a
+  close name. Items already ticked, or not on the list, are left alone with
+  a note.
+  - **"Which one?":** if an item also matches an open task ("milk" and a
+    task "Buy milk"), nothing is ticked and Claude or Grok is told to ask
+    me. `complete_task` does the same from the other side. Once I've
+    answered, Claude or Grok passes my answer back in a new `user_chose` box
+    (list, task or both), and only then does it tick. Chat checks my own
+    words instead, because the connector can't see them. Both use the same
+    "does this match?" rule.
+  - **Limits and safety:** each item ticked is one change, in the same count
+    as everything else; another person's list can't be ticked. No delete
+    tool, no database change.
+  - **Checks:** `check:mcp` has 9 new free checks (ticking, already ticked,
+    not on the list, asking from both sides, a blank answer, each of list /
+    task / both, another person's list), and all 60 checks pass.

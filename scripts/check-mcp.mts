@@ -9,7 +9,7 @@
 //   sign in" details are right.
 // Part 2 sends real MCP requests through the real tools for a MADE-UP test
 //   user (not you), as if that user had signed in: add, list, change, clear,
-//   tick off, read and add to lists, make a list, including blank ("") values. (Sign-in itself is Part 1's job,
+//   tick off, read, add to and tick lists, make a list, "which one?" checks, including blank ("") values. (Sign-in itself is Part 1's job,
 //   so here the test user's pass is accepted directly.)
 // Part 3 checks safety: the test user can't see or change a second made-up
 //   person's task or list, even knowing its real id or name. The database rules hold on this
@@ -204,9 +204,10 @@ try {
     "list_lists",
     "list_open_tasks",
     "save_category",
+    "tick_list_items",
     "update_task",
   ];
-  check("exactly the 11 planned tools, and no delete tool", JSON.stringify(names) === JSON.stringify(expected), names.join(", "));
+  check("exactly the 12 planned tools, and no delete tool", JSON.stringify(names) === JSON.stringify(expected), names.join(", "));
   const readTools = ["get_task", "list_finished", "list_lists", "list_open_tasks"];
   check(
     "reading tools are marked read-only; changing tools aren't (so Claude apps ask first)",
@@ -395,6 +396,72 @@ try {
     listed.text,
   );
 
+  // Lists (step 2e-3): ticking items, and "which one?" when a task matches.
+  // Groceries now has Milk, bread, Eggs, Tea and jam, none ticked.
+  await resetUsage(); // so this part stays under 20 changes a minute
+  const tickedOf = async () =>
+    (
+      await owner.query(`SELECT text FROM "ListItem" WHERE "listId" = $1 AND "tickedAt" IS NOT NULL ORDER BY text`, [
+        groceriesId,
+      ])
+    ).rows.map((r) => r.text);
+  const taskDone = async (id: string) =>
+    (await owner.query(`SELECT done FROM "Task" WHERE id = $1`, [id])).rows[0].done as boolean;
+
+  const tickBread = await call("tick_list_items", { list: "grocery", items: ["Bread", "cheese"] });
+  check(
+    "tick_list_items ticks an item ('Bread' = bread); one not on the list is left alone with a note",
+    !tickBread.isError &&
+      /Tick off “bread” on Groceries/.test(tickBread.text) &&
+      /“cheese” isn't on Groceries/.test(tickBread.text) &&
+      JSON.stringify(await tickedOf()) === JSON.stringify(["bread"]),
+    tickBread.text,
+  );
+  const tickAgain = await call("tick_list_items", { list: "Groceries", items: ["bread"] });
+  check("an item already ticked: nothing to do, and it says so", tickAgain.isError && /already ticked/.test(tickAgain.text), tickAgain.text);
+
+  const buyMilkId = idIn((await call("add_task", { title: "Buy milk" })).text);
+  const milkAsk = await call("tick_list_items", { list: "Groceries", items: ["milk"], user_chose: "" });
+  check(
+    "'milk' with a 'Buy milk' task too: not ticked, told to ask (a blank user_chose counts as not given)",
+    milkAsk.isError && /NOT ticked/.test(milkAsk.text) && /Ask the user which they mean/.test(milkAsk.text) &&
+      !(await tickedOf()).includes("Milk"),
+    milkAsk.text,
+  );
+  const taskAsk = await call("complete_task", { task_id: buyMilkId });
+  check(
+    "…and complete_task on 'Buy milk' asks too, and doesn't tick it",
+    taskAsk.isError && /haven't said which they mean/.test(taskAsk.text) && !(await taskDone(buyMilkId)),
+    taskAsk.text,
+  );
+  const wrongTool = await call("complete_task", { task_id: buyMilkId, user_chose: "list" });
+  check(
+    "complete_task with user_chose 'list' doesn't tick the task; points to tick_list_items",
+    wrongTool.isError && /use tick_list_items/i.test(wrongTool.text) && !(await taskDone(buyMilkId)),
+    wrongTool.text,
+  );
+  const choseList = await call("tick_list_items", { list: "Groceries", items: ["milk"], user_chose: "list" });
+  check(
+    "after the user chose the list: Milk is ticked, the task stays open",
+    !choseList.isError && (await tickedOf()).includes("Milk") && !(await taskDone(buyMilkId)),
+    choseList.text,
+  );
+  await owner.query(`UPDATE "ListItem" SET "tickedAt" = NULL WHERE "listId" = $1 AND text = 'Milk'`, [groceriesId]);
+  const choseTask = await call("complete_task", { task_id: buyMilkId, user_chose: "task" });
+  check(
+    "after the user chose the task: the task is ticked, Milk stays to get",
+    !choseTask.isError && (await taskDone(buyMilkId)) && !(await tickedOf()).includes("Milk"),
+    choseTask.text,
+  );
+  const buyTeaId = idIn((await call("add_task", { title: "Buy tea" })).text);
+  const bothItem = await call("tick_list_items", { list: "Groceries", items: ["tea"], user_chose: "both" });
+  const bothTask = await call("complete_task", { task_id: buyTeaId, user_chose: "both" });
+  check(
+    "user_chose 'both': the item and the task are both ticked",
+    !bothItem.isError && !bothTask.isError && (await tickedOf()).includes("Tea") && (await taskDone(buyTeaId)),
+    `${bothItem.text} / ${bothTask.text}`,
+  );
+
   // ─── Part 3: safety ────────────────────────────────────────────────────────
   console.log("\nPart 3: safety (another person's task)\n");
 
@@ -444,6 +511,17 @@ try {
     "and items can't be added to it",
     addToTheirs.isError && /no list called “Secret list”/.test(addToTheirs.text) && sneaky[0].n === 0,
     addToTheirs.text,
+  );
+  await owner.query(
+    `INSERT INTO "ListItem" (id, "listId", text) SELECT gen_random_uuid(), id, 'Their item' FROM "List" WHERE "userId" = $1`,
+    [OTHER_USER],
+  );
+  const tickTheirs = await call("tick_list_items", { list: "Secret list", items: ["Their item"] });
+  const { rows: theirItem } = await owner.query(`SELECT "tickedAt" FROM "ListItem" WHERE text = 'Their item'`);
+  check(
+    "and its items can't be ticked",
+    tickTheirs.isError && /no list called “Secret list”/.test(tickTheirs.text) && theirItem[0].tickedAt === null,
+    tickTheirs.text,
   );
 
   // ─── Part 4: change limits ─────────────────────────────────────────────────

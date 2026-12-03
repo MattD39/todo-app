@@ -2,7 +2,7 @@ import "server-only";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { describeLists } from "../ai";
-import { applyChanges, describeAddItem, describeCreateList } from "../chat-changes";
+import { applyChanges, describeAddItem, describeCreateList, describeTickItem } from "../chat-changes";
 import { formatDay, formatTime, nowIn } from "../dates";
 import {
   checkItemText,
@@ -11,10 +11,12 @@ import {
   cleanListName,
   findSimilarList,
   itemKey,
+  itemMatchesTask,
   MAX_LIST_NAME,
   planAdd,
 } from "../list-rules";
 import { listListsWithItems, type ListDetail } from "../lists";
+import { listOpenTasks } from "../tasks";
 import { getTimeZone } from "../timezone";
 import { countMcpChange, LimitError } from "../usage";
 import { asPassOwner } from "./auth";
@@ -47,6 +49,14 @@ const ADDS = {
 
 // Most items one call can add (the per-minute change limit is 20 anyway).
 const MAX_ITEMS_PER_CALL = 20;
+
+// After asking the user, when something is both a list item and an open task
+// ("milk" and "Buy milk"): which they meant. Blank ("") = not given. Also
+// used by complete_task (src/lib/mcp/tools.ts).
+export const USER_CHOSE = z.union([z.enum(["list", "task", "both"]), z.literal("")]).optional();
+
+const AFTER_TICK =
+  "Tell the user briefly what was ticked. They can untick an item on the To-Do app's Lists tab.";
 
 const AFTER_CHANGE =
   "Tell the user briefly what changed. There's no delete tool: something added by mistake can be deleted on " +
@@ -169,6 +179,117 @@ export function registerListTools(server: McpServer) {
         if (limitHit) parts.push(`Limit: ${limitHit}`);
         if (now) parts.push(`${DATA_NOTE}\n\nThe list now:\n${oneList(now)}`);
         parts.push(AFTER_CHANGE);
+        return text(parts.join("\n\n"), done.length === 0);
+      }),
+  );
+
+  server.registerTool(
+    "tick_list_items",
+    {
+      title: "Tick items off a list",
+      description:
+        "Ticks items off one of the user's lists (see list_lists), by the list's name (a close name works). " +
+        "Write each item as it's written on the list (capitals and simple plurals don't matter). Items " +
+        "already ticked, or not on the list, are left alone. If an item also matches an open task (\"milk\" " +
+        "when there's a task \"Buy milk\"), it isn't ticked until you've asked the user which they mean: then " +
+        "call again with user_chose. Each item ticked counts as one change towards the limits.",
+      inputSchema: z.object({
+        list: z.string().max(MAX_LIST_NAME).describe("The list's name, as list_lists shows it."),
+        items: z
+          .array(z.string())
+          .min(1)
+          .max(MAX_ITEMS_PER_CALL)
+          .describe("The items to tick, as they're written on the list."),
+        user_chose: USER_CHOSE.describe(
+          "ONLY after asking the user, when an item also matches an open task: list = tick the list item; " +
+            "task = they meant the task (use complete_task for it); both = tick both. Leave out otherwise.",
+        ),
+      }),
+      annotations: ADDS,
+    },
+    async (input, ctx) =>
+      asPassOwner(ctx.http?.authInfo, async () => {
+        const lists = await listListsWithItems();
+        const wanted = cleanListName(input.list);
+        const list = wanted ? findSimilarList(wanted, lists) : null;
+        if (!list) {
+          const names = lists.map((l) => `“${l.name}”`).join(", ") || "none";
+          return text(
+            `Nothing ticked: the user has no list called “${wanted}”. Their lists: ${names}. Don't tick a task ` +
+              "instead; if they meant one of those lists, use its name, otherwise tell the user.",
+            true,
+          );
+        }
+        const chose = input.user_chose || null; // blank = not given
+        const openTasks = await listOpenTasks();
+        const done: string[] = [];
+        const skipped: string[] = [];
+        let ask = false;
+        const seen = new Set<string>();
+        let limitHit: string | null = null;
+        for (const raw of input.items) {
+          const wantedText = cleanItemText(raw);
+          if (limitHit) {
+            skipped.push(`“${wantedText || raw}”: not ticked, the change limit was reached.`);
+            continue;
+          }
+          if (!wantedText || seen.has(itemKey(wantedText))) continue; // blank, or sent twice
+          seen.add(itemKey(wantedText));
+          // Refused, already ticked or not there: not counted.
+          const matches = list.items.filter((it) => itemKey(it.text) === itemKey(wantedText));
+          const item = matches.find((it) => !it.tickedAt);
+          if (!item) {
+            skipped.push(
+              matches.length
+                ? `“${matches[0].text}” is already ticked on ${list.name}, so nothing to do.`
+                : `“${raw}” isn't on ${list.name} (use the item as it's written on the list, or tell the user).`,
+            );
+            continue;
+          }
+          // "milk" when there's also a task "Buy milk": only once the user chose.
+          const twin = openTasks.find((t) => itemMatchesTask(item.text, t.title));
+          if (twin && chose !== "list" && chose !== "both") {
+            if (chose === "task") {
+              skipped.push(
+                `“${item.text}” not ticked: the user chose the task “${twin.title}”. Use complete_task for it ` +
+                  `(id ${twin.id}, user_chose: task).`,
+              );
+            } else {
+              ask = true;
+              skipped.push(
+                `“${item.text}” NOT ticked: it's on ${list.name} and there's also an open task “${twin.title}” ` +
+                  `(id ${twin.id}), and the user hasn't said which they mean.`,
+              );
+            }
+            continue;
+          }
+          try {
+            await countMcpChange();
+          } catch (error) {
+            if (!(error instanceof LimitError)) throw error;
+            limitHit = error.message;
+            skipped.push(`“${item.text}”: not ticked, the change limit was reached.`);
+            continue;
+          }
+          const [result] = await applyChanges([
+            { kind: "tick-item", list: list.name, text: item.text, summary: describeTickItem(list.name, item.text) },
+          ]);
+          if (result.ok) done.push(result.summary);
+          else skipped.push(`“${item.text}”: not ticked. ${result.error}`);
+        }
+        const now = (await listListsWithItems()).find((l) => l.id === list.id);
+        const parts = [];
+        if (done.length) parts.push(`Done:\n${done.map((d) => `- ${d}`).join("\n")}`);
+        if (skipped.length) parts.push(`Not ticked:\n${skipped.map((d) => `- ${d}`).join("\n")}`);
+        if (ask) {
+          parts.push(
+            `Ask the user which they mean: the item on ${list.name}, the task, or both. Then call again with ` +
+              "user_chose (list, task or both). Don't guess.",
+          );
+        }
+        if (limitHit) parts.push(`Limit: ${limitHit}`);
+        if (now) parts.push(`${DATA_NOTE}\n\nThe list now:\n${oneList(now)}`);
+        parts.push(AFTER_TICK);
         return text(parts.join("\n\n"), done.length === 0);
       }),
   );

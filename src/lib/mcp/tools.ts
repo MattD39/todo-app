@@ -30,9 +30,12 @@ import {
   MAX_TITLE,
   type TaskDTO,
 } from "../tasks";
+import { itemMatchesTask } from "../list-rules";
+import { listListsWithItems } from "../lists";
 import { getTimeZone } from "../timezone";
 import { countMcpChange, LimitError } from "../usage";
 import { asPassOwner } from "./auth";
+import { USER_CHOSE } from "./list-tools";
 
 // The tools Claude can use through the MCP server. Each one runs as the
 // signed-in user (asPassOwner) and goes through src/lib/tasks.ts, with the
@@ -389,14 +392,44 @@ export function registerChangeTools(server: McpServer) {
       title: "Tick off a task",
       description:
         "Ticks off an open task. A repeating task isn't finished for good: it moves on to its next date. " +
-        "The user can untick it in the To-Do app.",
-      inputSchema: z.object({ task_id: TASK_ID }),
+        "The user can untick it in the To-Do app. If the task also matches an item still to get on one of " +
+        "the user's lists (task \"Buy milk\", item \"Milk\"), it isn't ticked until you've asked the user which " +
+        "they mean: then call again with user_chose.",
+      inputSchema: z.object({
+        task_id: TASK_ID,
+        user_chose: USER_CHOSE.describe(
+          "ONLY after asking the user, when the task also matches a list item: task = tick the task; list = " +
+            "they meant the list item (use tick_list_items for it); both = tick both. Leave out otherwise.",
+        ),
+      }),
       annotations: ADDS,
     },
-    async ({ task_id }, ctx) =>
+    async ({ task_id, user_chose }, ctx) =>
       asPassOwner(ctx.http?.authInfo, async () => {
         const task = await openTask(task_id);
         if (typeof task === "string") return text(task, true);
+        // Step 2e-3: "tick off milk" with Milk still to get on a list. Only
+        // once the user chose (the same check as tick_list_items).
+        const chose = user_chose || null; // blank = not given
+        if (chose !== "task" && chose !== "both") {
+          for (const list of await listListsWithItems()) {
+            const item = list.items.find((it) => !it.tickedAt && itemMatchesTask(it.text, task.title));
+            if (!item) continue;
+            if (chose === "list") {
+              return text(
+                `Not ticked: the user chose the item “${item.text}” on ${list.name}, not the task. Use ` +
+                  `tick_list_items for it (list “${list.name}”, user_chose: list).`,
+                true,
+              );
+            }
+            return text(
+              `Not ticked: “${task.title}” also matches “${item.text}” on the user's ${list.name} list, and they ` +
+                `haven't said which they mean. Ask the user: the task, the item on ${list.name}, or both? Then call ` +
+                "again with user_chose (task, list or both). Don't guess.",
+              true,
+            );
+          }
+        }
         return save({ kind: "complete", taskId: task.id, summary: "" });
       }),
   );
