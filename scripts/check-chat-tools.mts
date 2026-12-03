@@ -15,6 +15,10 @@
 //   ("can", "hmm", "ok?") change nothing and Claude asks; after an undo Claude
 //   doesn't offer to redo it; clear requests and a clear "yes" still work.
 //
+// Part 7 (asks Claude): Lists. Answering about a list, adding to a named
+//   list, ticking, asking when "milk" is both a list item and a task, and
+//   rule 1B (no list named: the list it clearly fits, a task, or ask).
+//
 // Nothing is saved: changes are only queued, never sent to the database.
 // Prints no personal data (the tasks are made up). Exits with an error if
 // any check fails.
@@ -490,6 +494,66 @@ check(
   plain.queue.length === 1 && !/remind/i.test(plain.text),
   `queued ${summaries(plain.queue)}; reply: ${plain.text.replace(/\s+/g, " ").slice(0, 200)}`,
 );
+
+// ─── Part 7: Lists in Chat (step 2d) ─────────────────────────────────────────
+// Seeing lists (2d-1), adding (2d-2), ticking (2d-3) and the task-or-list
+// rule 1B (2d-4). The made-up tasks include "Buy milk" (T2).
+console.log("\nPart 7: lists\n");
+{
+  const withLists = {
+    ...snapshot,
+    lists: [
+      {
+        name: "Groceries",
+        items: [
+          { text: "Milk", tickedAt: null },
+          { text: "Bread", tickedAt: null },
+          { text: "Eggs", tickedAt: "2026-11-17T12:00:00.000Z" },
+        ],
+      },
+      { name: "Hardware store", items: [{ text: "Nails", tickedAt: null }] },
+      { name: "Packing", items: [{ text: "Sunscreen", tickedAt: null }] },
+    ],
+  };
+  const say = (message: string) => ask([{ role: "user", text: message }], withLists as never);
+  const short = (r: { text: string; queue: ChatChange[] }) =>
+    `queued ${summaries(r.queue)}; reply: ${r.text.replace(/\s+/g, " ").slice(0, 200)}`;
+  const onlyItem = (q: ChatChange[], kind: "add-item" | "tick-item", list: string, text: RegExp) =>
+    q.length === 1 && q[0].kind === kind && q[0].list === list && text.test(q[0].text);
+  const asks = (r: { text: string; queue: ChatChange[] }) => r.queue.length === 0 && /\?/.test(r.text);
+
+  const what = await say("What's on my grocery list?");
+  check(
+    "asked what's on a list: answers from it, changes nothing",
+    what.queue.length === 0 && /milk/i.test(what.text) && /bread/i.test(what.text),
+    short(what),
+  );
+
+  const named = await say("Add butter to my grocery list");
+  check("a named list: the item goes on it, not a task", onlyItem(named.queue, "add-item", "Groceries", /butter/i), short(named));
+
+  const unknown = await say("Add a tent to my camping list");
+  check("a list they don't have: nothing added, Chat asks", asks(unknown), short(unknown));
+
+  const got = await say("Got the bread");
+  check("'got the bread': Bread is ticked on Groceries", onlyItem(got.queue, "tick-item", "Groceries", /bread/i), short(got));
+
+  const both = await say("Tick off milk");
+  check("'tick off milk' with a 'Buy milk' task too: nothing ticked, Chat asks", asks(both), short(both));
+
+  const fits = await say("Add cheese");
+  check("1B: no list named, clearly groceries: goes on Groceries", onlyItem(fits.queue, "add-item", "Groceries", /cheese/i), short(fits));
+
+  const notItem = await say("Add call the dentist");
+  check("1B: not a list kind of thing: stays a task", notItem.queue.length === 1 && notItem.queue[0].kind === "add", short(notItem));
+
+  const dated = await say("Buy bananas tomorrow");
+  const datedTask = dated.queue.length === 1 && dated.queue[0].kind === "add" ? dated.queue[0].task : null;
+  check("1B: with a date it's a task, not a list item", !!datedTask && datedTask.dueDate === "2026-11-19", short(dated));
+
+  const unclear = await say("Add batteries");
+  check("1B: could fit more than one list: nothing added, Chat asks", asks(unclear), short(unclear));
+}
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

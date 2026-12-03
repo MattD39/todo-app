@@ -1444,7 +1444,7 @@ Short entries, added as each new step is finished and committed.
     limit); 20 free Chat checks pass. I passed all 3 computer tests. Ticking
     from Chat comes next; the paid check runs once at the end of 2d.
 
-- **Dec 1 — Lists in Chat, part 3 (2d-3): ticking items off.** Chat can now
+- **Dec 3 — Lists in Chat, part 3 (2d-3): ticking items off.** Chat can now
   tick items off a list ("got the bread"; "tick eggs off groceries").
   - **Asks when it could mean two things:** if what I want ticked is on a
     list and also matches an open task ("tick off milk" when Milk is on
@@ -1460,4 +1460,16 @@ Short entries, added as each new step is finished and committed.
     list. Chat still can't delete anything.
   - **Checks:** 5 new free checks (ticking, asking when a task matches on
     both sides, going ahead after I say which, already-ticked and missing
-    items); 30 free Chat checks pass.
+    items); 30 free Chat checks pass. I passed all 4 computer tests.
+
+- **Dec 3 — Lists in Chat, part 4 (2d-4): task or list item?** When I don't
+  name a list, Chat now works out where something goes:
+  - **Clearly a list thing:** "add cheese" goes on Groceries, and Chat says
+    which list it used.
+  - **Has a date or time:** always a task ("buy bananas tomorrow").
+  - **Not a list kind of thing:** stays a task ("call the dentist").
+  - **Could be more than one list, or unclear:** Chat asks first ("add
+    batteries" when I have Groceries and Hardware store).
+  - **Checks:** the paid Chat check ran once for all of 2d (seeing lists,
+    adding, ticking, asking about "milk", and these new rules) and every
+    check passed, including the 9 new list ones.

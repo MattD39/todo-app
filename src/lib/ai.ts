@@ -267,9 +267,14 @@ const LISTS_RULE =
   "ticked. Lists aren't tasks: never call a list item a task, and never count list items as tasks.\n" +
   "When the user names one of their lists (\"add milk to groceries\", \"put sunscreen on the packing " +
   "list\"), add the items to that list with add_list_items, never as tasks. If the name loosely fits one " +
-  "list (\"shopping list\" when they only have Groceries), use it; if it could be more than one, ask. If no " +
-  "list is named, it's a task as usual. Make a new list with create_list only when they ask for a new " +
-  "list; if they ask to add items to a list they don't have, ask whether to make it first. Adding " +
+  "list (\"shopping list\" when they only have Groceries), use it; if it could be more than one, ask.\n" +
+  "When they don't name a list (\"add milk\"): anything with a date or time is a task (\"buy milk " +
+  "tomorrow\"). Otherwise, if it clearly belongs on one of their lists (milk when they have Groceries), add " +
+  "it to that list with add_list_items and say which list. If it could go on more than one list, or you " +
+  "can't tell whether they mean a list item or a task, ask. Anything that isn't that kind of thing (\"call " +
+  "the dentist\", \"pay rent\") stays a task as usual, and with no lists everything is a task.\n" +
+  "Make a new list with create_list only when they ask for a new list; if they ask to add items to a " +
+  "list they don't have, ask whether to make it first. Adding " +
   "something that's on the list but ticked puts it back (that's how to untick).\n" +
   "When they ask you to tick something off a list (\"got the milk\", \"tick bread off groceries\"), use " +
   "tick_list_items with the item as it's written on the list. If what they want ticked is both a list item " +
@@ -354,7 +359,7 @@ const CLEARABLE = ["due_date", "due_time", "category", "repeat"];
 const CHAT_TOOLS: Anthropic.Tool[] = [
   {
     name: "add_task",
-    description: "Queue a new task to add to the user's list.",
+    description: "Queue a new task (not a list item: see LISTS).",
     strict: true,
     input_schema: {
       type: "object",
