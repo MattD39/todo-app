@@ -1,5 +1,6 @@
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { verifyMcpToken } from "@/lib/mcp/auth";
+import { registerListTools } from "@/lib/mcp/list-tools";
 import { registerChangeTools, registerTools } from "@/lib/mcp/tools";
 
 // /api/mcp: the MCP server. This is the address you give Claude (claude.ai,
@@ -16,6 +17,7 @@ const handler = createMcpHandler(
   (server) => {
     registerTools(server);
     registerChangeTools(server);
+    registerListTools(server);
   },
   {
     serverInfo: { name: "todo", version: "0.1.0" },

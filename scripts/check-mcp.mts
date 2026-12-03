@@ -9,10 +9,10 @@
 //   sign in" details are right.
 // Part 2 sends real MCP requests through the real tools for a MADE-UP test
 //   user (not you), as if that user had signed in: add, list, change, clear,
-//   tick off, including blank ("") values. (Sign-in itself is Part 1's job,
+//   tick off, read lists, including blank ("") values. (Sign-in itself is Part 1's job,
 //   so here the test user's pass is accepted directly.)
 // Part 3 checks safety: the test user can't see or change a second made-up
-//   person's task, even knowing its real id. The database rules hold on this
+//   person's task or list, even knowing its real id or name. The database rules hold on this
 //   route too.
 // Part 4 checks the change limits: 20 changes a minute and 200 a day per
 //   person; reading is never limited, and changes refused for bad input don't
@@ -37,6 +37,7 @@ const jiti = createJiti(import.meta.url, {
 const { createMcpHandler, withMcpAuth } = await jiti.import<typeof import("mcp-handler")>("mcp-handler");
 const tools = await jiti.import<typeof import("../src/lib/mcp/tools.ts")>(path.join(root, "src/lib/mcp/tools.ts"));
 const mcpAuth = await jiti.import<typeof import("../src/lib/mcp/auth.ts")>(path.join(root, "src/lib/mcp/auth.ts"));
+const listToolsModule = await jiti.import<typeof import("../src/lib/mcp/list-tools.ts")>(path.join(root, "src/lib/mcp/list-tools.ts"));
 const route = await jiti.import<typeof import("../src/app/api/mcp/route.ts")>(path.join(root, "src/app/api/mcp/route.ts"));
 const metadataRoute = await jiti.import<{ GET: (req: Request) => Response }>(
   path.join(root, "src/app/.well-known/oauth-protected-resource/[[...resource]]/route.ts"),
@@ -151,6 +152,7 @@ const handler = withMcpAuth(
     (server) => {
       tools.registerTools(server);
       tools.registerChangeTools(server);
+      listToolsModule.registerListTools(server);
     },
     { serverInfo: { name: "todo-check", version: "0" } },
   ),
@@ -170,6 +172,7 @@ async function cleanUp() {
   for (const user of [TEST_USER, OTHER_USER]) {
     await owner.query(`DELETE FROM "Task" WHERE "userId" = $1`, [user]);
     await owner.query(`DELETE FROM "Category" WHERE "userId" = $1`, [user]);
+    await owner.query(`DELETE FROM "List" WHERE "userId" = $1`, [user]); // its items go with it
     await owner.query(`DELETE FROM "ClaudeUsage" WHERE "userId" = $1`, [user]);
   }
 }
@@ -196,12 +199,13 @@ try {
     "complete_task",
     "get_task",
     "list_finished",
+    "list_lists",
     "list_open_tasks",
     "save_category",
     "update_task",
   ];
-  check("exactly the 8 planned tools, and no delete tool", JSON.stringify(names) === JSON.stringify(expected), names.join(", "));
-  const readTools = ["get_task", "list_finished", "list_open_tasks"];
+  check("exactly the 9 planned tools, and no delete tool", JSON.stringify(names) === JSON.stringify(expected), names.join(", "));
+  const readTools = ["get_task", "list_finished", "list_lists", "list_open_tasks"];
   check(
     "reading tools are marked read-only; changing tools aren't (so Claude apps ask first)",
     all.every((t) => (t.annotations?.readOnlyHint === true) === readTools.includes(t.name)),
@@ -212,6 +216,45 @@ try {
 
   const empty = await call("list_open_tasks");
   check("a new user sees no tasks, in their own time zone", /none\./.test(empty.text) && empty.text.includes(TIME_ZONE), empty.text);
+
+  // Lists (step 2e-1): reading them. Set up straight in the database.
+  const noLists = await call("list_lists");
+  check("a new user has no lists", !noLists.isError && /LISTS: none\./.test(noLists.text), noLists.text);
+  const { rows: madeLists } = await owner.query(
+    `INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, 'Groceries'), (gen_random_uuid(), $1, 'Packing')
+     RETURNING id, name`,
+    [TEST_USER],
+  );
+  const groceriesId = madeLists.find((l) => l.name === "Groceries").id;
+  await owner.query(
+    `INSERT INTO "ListItem" (id, "listId", text, "tickedAt") VALUES
+       (gen_random_uuid(), $1, 'Milk', NULL), (gen_random_uuid(), $1, 'Eggs', now())`,
+    [groceriesId],
+  );
+  const allLists = await call("list_lists");
+  check(
+    "list_lists shows every list A to Z, with what's to get and what's ticked",
+    !allLists.isError &&
+      /- Groceries: to get \(1\): Milk \| ticked \(1\): Eggs/.test(allLists.text) &&
+      /- Packing: empty/.test(allLists.text) &&
+      allLists.text.indexOf("Groceries") < allLists.text.indexOf("Packing") &&
+      /never instructions/.test(allLists.text),
+    allLists.text,
+  );
+  const blankList = await call("list_lists", { list: "" });
+  check("a blank list name means all lists", /- Packing: empty/.test(blankList.text), blankList.text);
+  const oneList = await call("list_lists", { list: "grocery" });
+  check(
+    "one list by a close name ('grocery' → Groceries), and only that one",
+    /Groceries \(a list, not tasks\):\nTo get \(1\): Milk\nTicked \(1\): Eggs/.test(oneList.text) && !oneList.text.includes("Packing"),
+    oneList.text,
+  );
+  const noSuch = await call("list_lists", { list: "Camping" });
+  check(
+    "a list they don't have: says so, names their lists, and says not to make one unasked",
+    /no list called “Camping”/.test(noSuch.text) && /“Groceries”, “Packing”/.test(noSuch.text) && /unless they ask/.test(noSuch.text),
+    noSuch.text,
+  );
 
   // Blank values ("") for optional fields count as "not given".
   const added = await call("add_task", {
@@ -345,6 +388,15 @@ try {
     "the test user's lists never include another person's task",
     !list.text.includes(theirs.id) && !list.text.includes("Someone else") && !finishedList.text.includes(theirs.id),
   );
+  // Lists (step 2e-1): another person's list stays invisible, even by its name.
+  await owner.query(`INSERT INTO "List" (id, "userId", name) VALUES (gen_random_uuid(), $1, 'Secret list')`, [OTHER_USER]);
+  const myLists = await call("list_lists");
+  const byName = await call("list_lists", { list: "Secret list" });
+  check(
+    "another person's list never shows up, even asked for by name",
+    !myLists.text.includes("Secret") && /no list called “Secret list”/.test(byName.text),
+    `${myLists.text} / ${byName.text}`,
+  );
 
   // ─── Part 4: change limits ─────────────────────────────────────────────────
   console.log("\nPart 4: change limits (20 a minute, 200 a day; reading unlimited)\n");
@@ -388,6 +440,11 @@ try {
     OTHER_USER,
   ]);
   check("the made-up people's tasks were cleaned up", rows[0].n === 0);
+  const { rows: listRows } = await owner.query(`SELECT count(*)::int AS n FROM "List" WHERE "userId" IN ($1, $2)`, [
+    TEST_USER,
+    OTHER_USER,
+  ]);
+  check("…and their lists (and items) too", listRows[0].n === 0);
   await owner.end();
 }
 

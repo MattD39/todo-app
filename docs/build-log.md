@@ -1476,4 +1476,15 @@ Short entries, added as each new step is finished and committed.
     the computer with the dev server).
 
 - **Dec 3 — Lists tab moved next to Upcoming.** The tab bar now goes Today,
-  Upcoming, Lists, Calendar, Chat (Lists and Calendar swapped places).
+  Upcoming, Lists, Calendar, Chat (Lists and Calendar swapped places). I
+  passed both computer tests.
+
+- **Dec 3 — Lists in the connector, part 1 (2e-1): Claude and Grok can see
+  my lists.** New connector tool `list_lists`: all my lists A to Z, each with
+  what's still to get and what's ticked, or just one list by a close name
+  ("grocery" finds Groceries). Asking for a list I don't have says so and
+  names the ones I do have. It only reads, so apps can use it without asking
+  first. No database change.
+  - **Checks:** `check:mcp` has 7 new free checks (no lists, all lists, one
+    list, a blank name, a list I don't have, another person's list staying
+    hidden even by name, and clean-up), and all of them pass.
