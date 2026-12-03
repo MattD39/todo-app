@@ -10,6 +10,7 @@ import {
   DragOverlay,
   KeyboardSensor,
   MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type Announcements,
@@ -298,6 +299,11 @@ function AddItemBox({ listId }: { listId: string }) {
 
 // ─── The items ───────────────────────────────────────────────────────────────
 
+// Press and hold to drag (step 3c): how long a finger must stay on a
+// not-ticked row, and how far it may wander meanwhile. One place to tune.
+const HOLD_MS = 300;
+const HOLD_TOLERANCE = 8; // px
+
 // A change shown on screen straight away, while it saves in the background.
 type ItemChange =
   | { kind: "tick"; id: string; tickedAt: string | null }
@@ -349,9 +355,12 @@ export function ItemList({ listId, items }: { listId: string; items: ItemDTO[] }
   // Mouse: only from the grip (its listeners), after moving 4px, so a plain
   // click on the grip does nothing. Keyboard: Space or Enter on the grip
   // picks the item up, arrows move it, Space or Enter drops it, Escape
-  // cancels. Touch (press and hold) comes in step 3c.
+  // cancels. Touch (step 3c): press and hold anywhere on the row for
+  // HOLD_MS without moving more than HOLD_TOLERANCE; moving sooner is a
+  // normal scroll or swipe, and the hold is off for that touch.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: HOLD_MS, tolerance: HOLD_TOLERANCE } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   // A steady id, so the page made on the server matches the browser's.
@@ -532,20 +541,41 @@ function ItemRow({ item, onToggle, onDelete }: { item: ItemDTO; onToggle: () => 
 function OpenItemRow({ item, onToggle, onDelete }: { item: ItemDTO; onToggle: () => void; onDelete: () => void }) {
   const swipe = useSwipeReveal();
   // A row with Delete showing (even partly) can't be dragged: close it first.
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
-    id: item.id,
-    disabled: swipe.offset !== 0 || swipe.dragging,
-  });
-  const { rowRef } = swipe;
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging, active } =
+    useSortable({
+      id: item.id,
+      disabled: swipe.offset !== 0 || swipe.dragging,
+    });
+  const { rowRef, stopWatching } = swipe;
+  // Once this row is picked up by a hold, the swipe stops watching the touch.
+  useEffect(() => {
+    if (isDragging) stopWatching();
+  }, [isDragging, stopWatching]);
+  // Touch starts on the whole row (press and hold); the mouse and keyboard
+  // only from the grip.
+  const { onTouchStart, ...gripListeners } = listeners ?? {};
+  const holdStart = onTouchStart as React.TouchEventHandler | undefined; // dnd-kit types it as any function
+  // Another row is being dragged: this one fades a little.
+  const fading = active !== null && !isDragging;
   // The swipe and the drag both need the row itself.
   const setRow = (el: HTMLLIElement | null) => {
     rowRef.current = el;
     setNodeRef(el);
   };
-  const grip = { attributes, listeners };
-  const slide = { transform, transition, isDragging };
+  const grip = { attributes, listeners: gripListeners };
+  const slide = { transform, transition, isDragging, fading };
   return (
-    <RowView item={item} swipe={swipe} rowRef={setRow} onToggle={onToggle} onDelete={onDelete} gripRef={setActivatorNodeRef} grip={grip} slide={slide} />
+    <RowView
+      item={item}
+      swipe={swipe}
+      rowRef={setRow}
+      onToggle={onToggle}
+      onDelete={onDelete}
+      holdStart={holdStart}
+      gripRef={setActivatorNodeRef}
+      grip={grip}
+      slide={slide}
+    />
   );
 }
 
@@ -553,7 +583,7 @@ function OpenItemRow({ item, onToggle, onDelete }: { item: ItemDTO; onToggle: ()
 // the row slides while dragging.
 type Sortable = ReturnType<typeof useSortable>;
 type RowGrip = Pick<Sortable, "attributes" | "listeners">;
-type RowSlide = Pick<Sortable, "transform" | "transition" | "isDragging">;
+type RowSlide = Pick<Sortable, "transform" | "transition" | "isDragging"> & { fading: boolean };
 
 function RowView({
   item,
@@ -561,6 +591,7 @@ function RowView({
   rowRef,
   onToggle,
   onDelete,
+  holdStart,
   gripRef,
   grip,
   slide,
@@ -570,6 +601,7 @@ function RowView({
   rowRef: React.Ref<HTMLLIElement>;
   onToggle: () => void;
   onDelete: () => void;
+  holdStart?: React.TouchEventHandler;
   gripRef?: React.Ref<HTMLButtonElement>;
   grip?: RowGrip;
   slide?: RowSlide;
@@ -577,27 +609,56 @@ function RowView({
   const { offset, dragging, open, handlers } = swipe;
   const ticked = Boolean(item.tickedAt);
   const reveal = -offset; // how much of the Delete button shows (px)
+  // When the last press on this row started (step 3c), to tell a hold from
+  // a tap: a finger held for HOLD_MS or longer never ticks the row, whether
+  // or not it was dragged. Ticked rows too, so holding feels the same on
+  // every row.
+  const pressRef = useRef<{ at: number; touch: boolean } | null>(null);
+  function onClickCapture(e: React.MouseEvent) {
+    const press = pressRef.current;
+    pressRef.current = null;
+    // e.detail 0: a click from the keyboard (Enter or Space), never a hold.
+    if (press?.touch && e.detail > 0 && e.timeStamp - press.at >= HOLD_MS) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    handlers.onClickCapture(e);
+  }
   return (
     <li
       ref={rowRef}
-      className={`relative overflow-hidden border-b border-line last:border-b-0 ${slide?.isDragging ? "z-[1]" : ""}`}
+      // No text selection, magnifier or Copy menu on rows (holding a row
+      // drags it). The Add box and Chat keep theirs. Right-click and
+      // Android's long-press menu open nothing here either.
+      onContextMenu={(e) => e.preventDefault()}
+      className={`relative overflow-hidden border-b border-line select-none [-webkit-touch-callout:none] last:border-b-0 ${
+        slide?.isDragging ? "z-[1]" : ""
+      }`}
       // While another row is dragged, this one slides up or down to make room.
       style={slide && { transform: CSS.Translate.toString(slide.transform), transition: slide.transition }}
     >
       <div
         {...handlers}
+        onClickCapture={onClickCapture}
+        onPointerDownCapture={(e) => {
+          pressRef.current = { at: e.timeStamp, touch: e.pointerType === "touch" };
+        }}
+        // Press and hold on a not-ticked row starts a drag (step 3c).
+        onTouchStart={holdStart}
         // The glow after adding goes on this part, under the Delete button.
         data-list-item={item.id}
         // pan-y: up/down still scrolls the page; sideways comes to the swipe.
-        // While dragged, the row stays as a faint "it will land here" gap.
-        className={`relative flex touch-pan-y bg-surface ${dragging ? "select-none" : ""} ${
-          slide?.isDragging ? "opacity-35" : ""
+        // While dragged, the row stays as a faint "it will land here" gap;
+        // while another row is dragged, this one fades a little.
+        className={`relative flex touch-pan-y bg-surface ${
+          slide?.isDragging ? "opacity-35" : slide?.fading ? "opacity-70" : ""
         }`}
         style={{
           // The text never moves left, so an item's start always shows; with
           // the Delete button fully out, it makes room and wraps instead.
           ...(open && { paddingRight: DELETE_WIDTH }),
-          transition: "padding-right 0.2s ease-out",
+          transition: "padding-right 0.2s ease-out, opacity 0.15s",
         }}
       >
         <button

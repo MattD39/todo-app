@@ -112,6 +112,13 @@ export function useSwipeReveal(disabled = false) {
     open,
     rowRef,
     close: () => move(0),
+    // A press-and-hold drag took over this touch (Lists step 3c): stop
+    // watching it, so the finger moving sideways while dragging can't turn
+    // into a swipe. (A swipe can't have started yet: the hold is cancelled
+    // as soon as the finger moves, before a swipe is decided.)
+    stopWatching: () => {
+      if (gesture.current.mode !== "swipe") gesture.current.mode = "none";
+    },
     // Spread onto the part of the row that moves: <div {...handlers}>.
     handlers: {
       onPointerDown,

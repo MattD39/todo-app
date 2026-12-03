@@ -16,7 +16,10 @@ import { useEffect } from "react";
 // full speed.
 //
 // Keyboard dragging scrolls by itself (dnd-kit moves the item into view), so
-// this only follows the mouse (and, from step 3c, a finger).
+// this only follows the mouse or a finger (press and hold, step 3c). A finger
+// is followed through touch events too: while dragging, the touch moves are
+// stopped from scrolling the page, and some browsers then stop sending
+// pointer moves for it.
 
 const ZONE = 56; // px: how close to an edge scrolling starts
 const MAX_SPEED = 14; // px per frame, right at the edge or past it
@@ -29,6 +32,9 @@ export function useDragAutoScroll(active: boolean) {
 
     const onMove = (e: PointerEvent) => {
       pointerY = e.clientY;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 1) pointerY = e.touches[0].clientY;
     };
 
     const step = () => {
@@ -49,9 +55,11 @@ export function useDragAutoScroll(active: boolean) {
     };
 
     document.addEventListener("pointermove", onMove);
+    document.addEventListener("touchmove", onTouchMove, { passive: true });
     frameId = requestAnimationFrame(step);
     return () => {
       document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("touchmove", onTouchMove);
       cancelAnimationFrame(frameId);
     };
   }, [active]);

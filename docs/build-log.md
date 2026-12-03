@@ -1636,3 +1636,33 @@ Short entries, added as each new step is finished and committed.
     swipe hiding the grip, scrolling while dragging; keyboard move, Escape,
     and untick back to the dragged spot), then the Tab outline test and the
     rounded-corner test. Not pushed yet: goes live with 3c.
+
+- **Dec 3 — Drag to reorder, part 3 (3c): press and hold on touch.** On the
+  iPhone (and any touchscreen), pressing and holding a not-ticked row for
+  300 ms, keeping the finger within 8 px, picks it up, like rearranging the
+  home screen. The row lifts with the same "pop", shadow and lighter
+  background as on the computer, and now the other rows fade a little while
+  one is dragged (with the mouse too). iPhone web apps can't vibrate, so the
+  pop is the signal.
+  - **Never ticks by accident:** a finger held 300 ms or longer never ticks
+    the row when it lets go, whether it was dragged or not. That's ticked
+    rows too, so holding feels the same everywhere. A quick tap still ticks.
+  - **Scrolling and swiping still win:** moving more than 8 px before the
+    300 ms is a normal scroll or a swipe left, and the hold is off for that
+    touch. Once a row is picked up, the swipe stops watching that touch, so
+    moving sideways while dragging can't open Delete. A row with Delete
+    showing can't be picked up until it closes.
+  - **No pop-ups on rows:** no text selection, magnifier or Copy menu on
+    list rows (and right-click or Android's long-press menu open nothing
+    there). The Add box and Chat keep double-tap word select.
+  - **The rest:** ticked items still can't be dragged. Touchscreen laptops
+    get both the grip and press and hold. Dragging near the Add box or the
+    tab bar scrolls for a finger too. Hold time and wiggle room are set in
+    one place. I first used 400 ms, but it felt a bit slow in the Chrome
+    phone-mode check, so it's 300 ms; I'll judge it on the iPhone. No database
+    change; the computer dragging from 3b is unchanged apart from the fade.
+  - **Tested:** all 6 parts of the Chrome phone-mode check passed (hold to
+    drag, hold without moving doesn't tick, quick tap ticks, ticked rows
+    don't untick on a hold, scroll and swipe don't lift, no menu, computer
+    drag still works). The production build passes. iPhone tests come after
+    the push.
