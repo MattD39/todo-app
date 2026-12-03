@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { getNotificationChoices, saveNotificationChoices } from "@/app/push-actions";
+import { saveNotificationChoices } from "@/app/push-actions";
 import { REMINDER_MINUTES, type NotificationChoices } from "@/lib/notification-choices";
 import { segment } from "./form-styles";
 import { TimeWheelField } from "./time-wheel";
+import type { SettingsLoad } from "@/app/settings-actions";
 
 // Settings → Notifications → your choices: the morning summary and task
 // reminders (each on or off), how long before a task, task names on the lock
 // screen, and quiet hours. They belong to your account, so they apply on
 // every device where notifications are on. Each change saves straight away.
 
-export function NotificationChoicesPanel() {
+export function NotificationChoicesPanel({ load }: { load: Promise<SettingsLoad> }) {
   const [choices, setChoices] = useState<NotificationChoices | null>(null); // null = loading
   const [timeZone, setTimeZone] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -20,9 +21,10 @@ export function NotificationChoicesPanel() {
   const saved = useRef<NotificationChoices | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  // Its part of the one Settings request (settings-load.ts).
   useEffect(() => {
     let current = true;
-    getNotificationChoices().then((result) => {
+    load.then(({ choices: result }) => {
       if (!current) return;
       if (result.error !== null) {
         setLoadError(result.error);
@@ -36,7 +38,7 @@ export function NotificationChoicesPanel() {
       current = false;
       clearTimeout(noteTimer.current);
     };
-  }, []);
+  }, [load]);
 
   function showNote(text: string, isError: boolean) {
     clearTimeout(noteTimer.current);

@@ -1715,3 +1715,27 @@ Short entries, added as each new step is finished and committed.
     and `check:mcp` rows cover places and dragging, and the project layout
     lists the Lists screens. No picture changes: the Lists screenshot is
     from the iPhone, which shows no grips, so it's still accurate.
+
+- **Dec 3 — Faster loading, part 1 (2a measuring, 2b Settings in one
+  request).** The live site felt slow in places: Calendar about 1.5 s,
+  opening a list about 2 s, and Settings showing "Loading your choices…"
+  and "…" for a moment.
+  - **Measured (2a):** Claude timed the live site with a temporary test
+    account (deleted afterwards; sign-ups stayed closed). With the server
+    awake, every screen answered in 0.14–0.21 s, Calendar and lists
+    included: the database (same region as the site's code, Washington) isn't
+    the problem. The first request after a quiet spell took 2.1 s: a "cold
+    start", while Vercel wakes the site's code up. With one person using the
+    app now and then, most openings are probably cold.
+  - **Settings (2b):** opening Settings sent four requests (Recently
+    deleted, Categories, "is this device still set up for notifications?",
+    then the notification choices), and the browser sends them one after
+    another, never at the same time. Now it's one request that starts the
+    moment I tap the gear, and the server does all four parts side by side.
+    Still read fresh every time Settings opens, so changes from another
+    device show. Each part keeps its own error message if it fails.
+  - **Tested:** both computer tests passed (Settings filled in at once with
+    the right counts and notification state; a reminder change made on the
+    iPhone showed on the computer). The production build passes. My iPhone
+    check agreed with the measurements: the first open after a quiet spell
+    is slow, later opens are fast.

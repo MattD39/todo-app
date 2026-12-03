@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { checkDevice, sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
+import { sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
 import { NotificationChoicesPanel } from "./notification-choices-panel";
+import type { SettingsLoad } from "@/app/settings-actions";
 
 // Settings → Notifications: turn notifications on or off for THIS device, and
 // send a test one. Each device (your iPhone, your computer) is turned on
@@ -27,7 +28,7 @@ type State =
 
 type Note = { text: string; isError: boolean };
 
-export function NotificationsSection() {
+export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) {
   const [state, setState] = useState<State>("checking");
   const [note, setNote] = useState<Note | null>(null);
   const [busy, startBusy] = useTransition();
@@ -37,7 +38,7 @@ export function NotificationsSection() {
 
   useEffect(() => {
     let current = true;
-    findState().then(({ state, apple, worker }) => {
+    findState(load).then(({ state, apple, worker }) => {
       if (!current) return;
       registration.current = worker;
       setIPhone(apple);
@@ -46,7 +47,7 @@ export function NotificationsSection() {
     return () => {
       current = false;
     };
-  }, []);
+  }, [load]);
 
   function turnOn() {
     setNote(null);
@@ -196,13 +197,17 @@ export function NotificationsSection() {
         {note && <p className={`mt-2 text-[0.9rem] ${note.isError ? "text-high" : "text-muted"}`}>{note.text}</p>}
       </div>
 
-      {state !== "checking" && <NotificationChoicesPanel />}
+      {state !== "checking" && <NotificationChoicesPanel load={load} />}
     </section>
   );
 }
 
-// Works out what this device can do and whether it's turned on.
-async function findState(): Promise<{ state: State; apple: boolean; worker: ServiceWorkerRegistration | null }> {
+// Works out what this device can do and whether it's turned on. Whether
+// the server still has this device comes from the one Settings request
+// (settings-load.ts), not a request of its own.
+async function findState(
+  load: Promise<SettingsLoad>,
+): Promise<{ state: State; apple: boolean; worker: ServiceWorkerRegistration | null }> {
   const apple = isAppleTouchDevice();
   const installed =
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -220,7 +225,7 @@ async function findState(): Promise<{ state: State; apple: boolean; worker: Serv
     if (Notification.permission !== "granted" || !subscription) return { state: "off", apple, worker };
     // The browser still has an address; check the server still has it too
     // (e.g. "Sign out of all devices" removes them all).
-    const { saved } = await checkDevice(subscription.endpoint);
+    const saved = (await load).device?.saved ?? null;
     return { state: saved === false ? "off" : "on", apple, worker };
   } catch (error) {
     console.error("Couldn't check notifications:", error);

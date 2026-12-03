@@ -10,6 +10,7 @@ import {
   type CategoriesList,
 } from "@/app/task-actions";
 import type { ConfirmRequest } from "./recently-deleted";
+import type { SettingsLoad } from "@/app/settings-actions";
 
 // Settings → Categories: your saved categories ("like contacts"). Add one,
 // rename one, or delete one (deleting is only possible here, after an "are you
@@ -21,7 +22,7 @@ import type { ConfirmRequest } from "./recently-deleted";
 
 // The lists and what the buttons do. Lives in the Settings sheet, so the
 // lists stay loaded while you move between Settings and Categories.
-export function useCategories(askConfirm: (request: ConfirmRequest) => void) {
+export function useCategories(askConfirm: (request: ConfirmRequest) => void, settingsLoad: Promise<SettingsLoad>) {
   const [lists, setLists] = useState<CategoriesList | null>(null); // null = still loading
   const [loadError, setLoadError] = useState<string | null>(null);
   // The result of the last button: what changed, or what went wrong.
@@ -35,10 +36,11 @@ export function useCategories(askConfirm: (request: ConfirmRequest) => void) {
     if (result.value) setLists(result.value);
   }, []);
 
-  // Loaded when Settings opens, so its row can show how many are saved.
+  // Loaded when Settings opens (its part of the one Settings request,
+  // settings-load.ts), so its row can show how many are saved.
   useEffect(() => {
     let current = true;
-    getCategories().then((result) => {
+    settingsLoad.then(({ categories: result }) => {
       if (!current) return; // Settings was closed meanwhile
       setLoadError(result.error);
       if (result.value) setLists(result.value);
@@ -46,7 +48,7 @@ export function useCategories(askConfirm: (request: ConfirmRequest) => void) {
     return () => {
       current = false;
     };
-  }, []);
+  }, [settingsLoad]);
 
   // onDone runs only if it worked (the Add box uses it to empty itself).
   function add(name: string, onDone?: () => void) {

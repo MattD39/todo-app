@@ -12,24 +12,28 @@ import { isTimeWheelOpen } from "./time-wheel";
 import { useBackdropClose } from "./use-backdrop-close";
 import { reopened, useModalDialog } from "./use-modal-dialog";
 import { useSwipeToClose } from "./use-swipe-to-close";
+import { startSettingsLoad } from "./settings-load";
+import type { SettingsLoad } from "@/app/settings-actions";
 
 // The gear button in each screen's header, and the settings sheet it opens.
 // The sheet holds your account (Sign out, Sign out of all devices),
 // Notifications, Categories and Recently deleted.
 export function SettingsButton({ email }: { email: string }) {
-  const [open, setOpen] = useState(false);
+  // While the sheet is open: everything it shows, loading in one request
+  // that starts with the tap (settings-load.ts). null = closed.
+  const [load, setLoad] = useState<Promise<SettingsLoad> | null>(null);
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setLoad(startSettingsLoad())}
         aria-label="Settings"
         aria-haspopup="dialog"
         className="grid size-9 flex-none place-items-center rounded-[10px] bg-sunk text-muted"
       >
         <GearIcon />
       </button>
-      {open && <SettingsSheet email={email} onClose={() => setOpen(false)} />}
+      {load && <SettingsSheet email={email} load={load} onClose={() => setLoad(null)} />}
     </>
   );
 }
@@ -39,7 +43,7 @@ export function SettingsButtonPlaceholder() {
   return <span aria-hidden className="size-9 flex-none" />;
 }
 
-function SettingsSheet({ email, onClose }: { email: string; onClose: () => void }) {
+function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<SettingsLoad>; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const signOutForm = useRef<HTMLFormElement>(null);
   // Which "are you sure?" is open: plain Sign out, or Sign out of all devices.
@@ -49,8 +53,8 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
   // An "are you sure?" asked by Recently deleted (Delete forever, Empty bin)
   // or by Categories (Delete a category).
   const [binConfirm, setBinConfirm] = useState<ConfirmRequest | null>(null);
-  const bin = useRecentlyDeleted(setBinConfirm);
-  const categories = useCategories(setBinConfirm);
+  const bin = useRecentlyDeleted(setBinConfirm, load);
+  const categories = useCategories(setBinConfirm, load);
   // Which screen the sheet shows: Settings, Categories or Recently deleted.
   // `cameBackFrom`: returned from one, so focus goes back to its row.
   const [view, setView] = useState<"settings" | "bin" | "categories">("settings");
@@ -190,7 +194,7 @@ function SettingsSheet({ email, onClose }: { email: string; onClose: () => void 
                 )}
               </section>
 
-              <NotificationsSection />
+              <NotificationsSection load={load} />
 
               <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
               <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />

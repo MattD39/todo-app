@@ -11,6 +11,7 @@ import {
 } from "@/app/task-actions";
 import { formatDay } from "@/lib/dates";
 import type { BinItem } from "@/lib/tasks";
+import type { SettingsLoad } from "@/app/settings-actions";
 
 // What the Settings sheet needs to show an "are you sure?" box for us. The
 // box itself is drawn by the sheet, outside its <dialog> (see settings-menu).
@@ -24,7 +25,7 @@ export type ConfirmRequest = { title: string; body: string; confirmLabel: string
 
 // The list and what its buttons do. Lives in the Settings sheet, so the list
 // stays loaded while you move between Settings and Recently deleted.
-export function useRecentlyDeleted(askConfirm: (request: ConfirmRequest) => void) {
+export function useRecentlyDeleted(askConfirm: (request: ConfirmRequest) => void, settingsLoad: Promise<SettingsLoad>) {
   const [items, setItems] = useState<BinItem[] | null>(null); // null = still loading
   const [loadError, setLoadError] = useState<string | null>(null);
   // The result of the last button: "… is back" or what went wrong, sometimes
@@ -44,10 +45,11 @@ export function useRecentlyDeleted(askConfirm: (request: ConfirmRequest) => void
     if (!result.error) setItems(result.items ?? []);
   }, []);
 
-  // Loaded when Settings opens, so the row can show how many there are.
+  // Loaded when Settings opens (its part of the one Settings request,
+  // settings-load.ts), so the row can show how many there are.
   useEffect(() => {
     let current = true;
-    getRecentlyDeleted().then((result) => {
+    settingsLoad.then(({ bin: result }) => {
       if (!current) return; // Settings was closed meanwhile
       setLoadError(result.error);
       if (!result.error) setItems(result.items ?? []);
@@ -55,7 +57,7 @@ export function useRecentlyDeleted(askConfirm: (request: ConfirmRequest) => void
     return () => {
       current = false;
     };
-  }, []);
+  }, [settingsLoad]);
 
   function remove(id: string) {
     setItems((list) => list?.filter((item) => item.id !== id) ?? null);
