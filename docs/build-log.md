@@ -2088,5 +2088,19 @@ Short entries, added as each new step is finished and committed.
   - **Tested:** my computer tests passed: after dropping the sign-up and
     reloading, Settings said "On for this device" again and the test
     notification arrived once (one row left in the database); after Turn
-    off and a reload it stayed off. iPhone test still to come (needs the
-    live site): whether iOS allows a new sign-up without a tap.
+    off and a reload it stayed off.
+  - **iPhone tests passed** (live site; Claude deleted the iPhone's row in
+    the database to fake a dropped sign-up, then I fully closed and reopened
+    the app and waited 15 seconds without tapping anything):
+    - **Saved again as it was:** Settings said "On for this device", the
+      same sign-up came back (same fingerprint), and the test notification
+      arrived once.
+    - **Brand-new sign-up without a tap** (the same sign-up lost a second
+      time): Settings said "On for this device" again. So iOS allows it, the
+      risky part of the plan.
+    - The first try failed only because the phone still had the old code:
+      I tested within 2 minutes of pushing, before the new version was live,
+      so the device's note was never written. Lesson: wait for the new
+      deploy before testing on the iPhone.
+    - Turn off staying off wasn't repeated on the iPhone (the computer test
+      covers it). Every check left one row per device, never two.
