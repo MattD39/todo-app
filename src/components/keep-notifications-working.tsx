@@ -28,13 +28,13 @@ const RECHECK_AFTER_MS = 15 * 60 * 1000;
 // Pages where nobody is signed in yet: nothing to check.
 const SIGNED_OUT_PAGES = /^\/(login|signup|oauth)(\/|$)/;
 
-let running = false;
+let inFlight: Promise<void> | null = null; // the check running now, if any
 let lastFineAt = 0; // in memory only: fully closing the app starts afresh
 
 export function KeepNotificationsWorking() {
   useEffect(() => {
     const check = () => {
-      if (document.visibilityState === "visible") void checkThisDevice();
+      if (document.visibilityState === "visible" && !inFlight) void start(false);
     };
     check();
     document.addEventListener("visibilitychange", check);
@@ -43,20 +43,33 @@ export function KeepNotificationsWorking() {
   return null;
 }
 
-async function checkThisDevice(): Promise<void> {
-  if (running || SIGNED_OUT_PAGES.test(window.location.pathname)) return;
+// For Settings ("Off for a moment" fix): finishes when this device's check
+// is done. Joins the check already running, or starts one straight away
+// (without waiting for the 15-minute gap).
+export function checkThisDeviceNow(): Promise<void> {
+  return inFlight ?? start(true);
+}
+
+function start(now: boolean): Promise<void> {
+  inFlight = checkThisDevice(now).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function checkThisDevice(now: boolean): Promise<void> {
+  if (SIGNED_OUT_PAGES.test(window.location.pathname)) return;
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
   if (Notification.permission !== "granted") return; // never asks
   const note = readNote();
   const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!note || !key) return;
 
-  running = true;
   try {
     const worker = await navigator.serviceWorker.getRegistration("/");
     if (!worker) return;
     const current = await worker.pushManager.getSubscription();
-    if (current && Date.now() - lastFineAt < RECHECK_AFTER_MS) return;
+    if (current && !now && Date.now() - lastFineAt < RECHECK_AFTER_MS) return;
 
     const health = await checkMyDevice(note.account, current?.endpoint ?? null);
     if (health === "fine") {
@@ -103,7 +116,5 @@ async function checkThisDevice(): Promise<void> {
     }
   } catch (error) {
     console.warn("Checking this device's notification sign-up failed:", error);
-  } finally {
-    running = false;
   }
 }

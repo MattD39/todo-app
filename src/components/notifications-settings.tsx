@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
+import { checkDevice, sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
+import { checkThisDeviceNow } from "./keep-notifications-working";
 import { NotificationChoicesPanel } from "./notification-choices-panel";
 import { base64UrlToBytes, forgetWanted, readNote, rememberWanted } from "./push-note";
 import type { SettingsLoad } from "@/app/settings-actions";
@@ -224,22 +225,55 @@ async function findState(
       (await navigator.serviceWorker.getRegistration("/")) ??
       (await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }));
     if (Notification.permission === "denied") return { state: "blocked", apple, worker };
+    if (Notification.permission !== "granted") return { state: "off", apple, worker };
     const subscription = await worker.pushManager.getSubscription();
-    if (Notification.permission !== "granted" || !subscription) return { state: "off", apple, worker };
     // The browser still has an address; check the server still has it too
-    // (e.g. "Sign out of all devices" removes them all).
-    const device = (await load).device;
-    const saved = device?.saved ?? null;
-    // On, and no note yet (turned on before notes existed), or the note has
-    // an older address for this account: write it now.
-    const note = readNote();
-    if (saved && device?.account && (note === null || (note.account === device.account && note.endpoint !== subscription.endpoint)))
-      rememberWanted(device.account, subscription.endpoint);
-    return { state: saved === false ? "off" : "on", apple, worker };
+    // (e.g. "Sign out of all devices" removes them all). No address = off.
+    const device = subscription ? (await load).device : null;
+    const saved = subscription ? (device?.saved ?? null) : false;
+    if (saved !== false) {
+      if (saved && device?.account && subscription) noteAddress(device.account, subscription.endpoint);
+      return { state: "on", apple, worker }; // null = couldn't check: keep "on"
+    }
+    // It looks off. Turned off on purpose (no note): that's the answer.
+    if (readNote() === null) return { state: "off", apple, worker };
+    // But this device wants notifications, so the background check may be
+    // repairing the sign-up right now ("Off for a moment" fix): wait for it
+    // (Settings shows "Checking this device…", no buttons), then look again.
+    // At most 10 seconds, so it never stays on "Checking…".
+    const again = await withinMs(lookAgain(worker), 10_000);
+    return { state: again ?? "off", apple, worker };
   } catch (error) {
     console.error("Couldn't check notifications:", error);
     return { state: "unsupported", apple, worker: null };
   }
+}
+
+// After the background check: does this device have a sign-up the server
+// has? null = something went wrong (the caller then shows "off").
+async function lookAgain(worker: ServiceWorkerRegistration): Promise<State | null> {
+  try {
+    await checkThisDeviceNow();
+    const subscription = await worker.pushManager.getSubscription();
+    if (!subscription) return "off";
+    const { saved, account } = await checkDevice(subscription.endpoint);
+    if (saved && account) noteAddress(account, subscription.endpoint);
+    return saved === false ? "off" : "on"; // null = couldn't check (offline): keep "on", as before
+  } catch {
+    return null;
+  }
+}
+
+// On, and no note yet (turned on before notes existed), or the note has an
+// older address for this account: write it now.
+function noteAddress(account: string, endpoint: string): void {
+  const note = readNote();
+  if (note === null || (note.account === account && note.endpoint !== endpoint)) rememberWanted(account, endpoint);
+}
+
+// The answer, or null if it takes longer than `ms`.
+function withinMs<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([work, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 }
 
 // iPhone, iPod, and iPads (which say they're a Mac but have a touch screen).

@@ -2104,3 +2104,27 @@ Short entries, added as each new step is finished and committed.
       deploy before testing on the iPhone.
     - Turn off staying off wasn't repeated on the iPhone (the computer test
       covers it). Every check left one row per device, never two.
+
+- **Dec 4 — Settings never says "Off" by mistake while notifications fix
+  themselves.** Opening Settings while the background check was still
+  repairing a sign-up showed "Off on this device" for a moment, and a real
+  user would tap Turn on.
+  - **Why:** Settings looked at the phone and the server once, when it
+    opened, and didn't know a repair was still going on.
+  - **Now:** when Settings would say "Off" but this device's note says
+    notifications were turned on here, it shows "Checking this device…"
+    (no buttons) until the check is done, then looks again. If no check is
+    running, it starts one straight away (without waiting for the 15-minute
+    gap). Turned off on purpose, blocked or unsupported still answer at
+    once. (src/components/notifications-settings.tsx,
+    src/components/keep-notifications-working.tsx)
+  - **Never stuck:** the wait is at most 10 seconds. Offline, it keeps the
+    old rule (On if the phone still has its sign-up, otherwise Off). No
+    server or database change.
+  - **Tested:** my computer tests passed: after dropping the sign-up
+    without reloading, Settings showed "Checking this device…" then "On
+    for this device" with no flash of Off, and one test notification
+    arrived; after Turn off it showed "Off on this device" straight away;
+    offline it showed "Off on this device" within about 10 seconds instead
+    of staying on "Checking…". Type check, lint and production build pass.
+    iPhone test still to come.
