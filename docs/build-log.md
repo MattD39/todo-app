@@ -1886,3 +1886,8 @@ Short entries, added as each new step is finished and committed.
     run locally): no key and a wrong key → 404 "Not found"; the right key →
     "ok"; /api/push/run still refuses a wrong key; a signed-out visit to
     Today still goes to Sign in. The production build passes.
+  - **The 4-minute timer (database change, applied Dec 4):** a second
+    Supabase Cron job, "warm-up", opens /warm-up every 4 minutes with the
+    same secret key as push-check (from Supabase Vault). Its first run
+    (19:08) got "ok" back from the live site; push-check is still let in
+    (it answers 200). To pause or remove it, see the migration file.
