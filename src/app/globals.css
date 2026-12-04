@@ -103,6 +103,15 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 
+/* While any pop-up is open (the task form, Settings, an "Are you sure?"
+   box), the tab bar and the Add task button step out of the way, so
+   nothing bright sits beside or under the pop-up (step 3a). visibility,
+   not display: they keep their size, so nothing that measures the tab bar
+   moves. */
+body:has(dialog[open]) :is([data-tab-bar], [data-add-task]) {
+  visibility: hidden;
+}
+
 /* The task editor slides up from the bottom (skipped if you've asked your
    device to reduce motion). */
 @media (prefers-reduced-motion: no-preference) {

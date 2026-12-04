@@ -1748,3 +1748,28 @@ Short entries, added as each new step is finished and committed.
   - **Tested:** passed on the computer (Notifications first, Account last;
     both Cancels kept me signed in; confirming Sign out took me to the
     sign-in page). The production build passes.
+
+- **Dec 3 — Tab bar and Add task button on the computer (3a).** On a wide
+  window, the tab bar and the Add task button stretched to the window's
+  edges, and with the New task form open I saw the tab bar sticking out
+  bright on both sides of the form, with the Add task button still showing.
+  - **Looking for the cause (3a-1):** Claude opened the real app in Chrome
+    (temporary test account, deleted afterwards). There the form opened as a
+    proper pop-up and the tab bar was dimmed like the rest, so the cause of
+    what I saw couldn't be found. We went with the agreed fallback instead,
+    which works whatever the cause: **while any pop-up is open** (the task
+    form, Settings, an "Are you sure?" box), the tab bar and the Add task
+    button are hidden.
+  - **In the column (3a-2):** the tab bar and the Select bar (Edit mode) are
+    now at most 640 px wide and centred, like the screens; on a wide window
+    they get thin side borders and rounded top corners. The Add task button
+    sits at the column's right edge. A phone is narrower than 640 px, so on
+    the iPhone they look exactly as before.
+  - **Add task hidden while the form is open (3a-3):** done by the same
+    rule. The button is only hidden, not removed, because the invisible box
+    next to it is what makes the iPhone keyboard come up straight away.
+  - **Tested:** all computer tests passed (bar and button in the column on
+    a wide window; both hidden while the New task form or Settings is open
+    and back when it closes; in Edit mode the Select bar sits exactly where
+    the tab bar was). The production build passes. iPhone tests come after
+    the push.

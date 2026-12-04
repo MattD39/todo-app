@@ -212,26 +212,37 @@ function AddTaskButton({ onClick, enterToAdd }: { onClick: () => void; enterToAd
   );
 }
 
+// Sits at the right edge of the content column: an invisible strip as wide
+// as the column (640 px at most) holds it, so on a computer it lines up with
+// the screen instead of the window's edge, and on a phone it's where it
+// always was (step 3a). Hidden while a pop-up is open, the task form
+// included (globals.css, data-add-task). Only hidden, never removed: the
+// invisible keyboard opener next to it has to stay put for the iPhone.
 function AddTaskFab({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="fixed right-[calc(max(16px,env(safe-area-inset-right,0px))+4px)] bottom-[calc(64px+18px+env(safe-area-inset-bottom,0px))] z-[7] flex h-[54px] items-center gap-1.5 rounded-full bg-accent pr-5 pl-4 font-bold text-accent-ink shadow-[0_6px_18px_rgba(0,0,0,.18)]"
+    <div
+      data-add-task=""
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(64px+18px+env(safe-area-inset-bottom,0px))] z-[7] mx-auto flex max-w-[640px] justify-end pr-[calc(max(16px,env(safe-area-inset-right,0px))+4px)]"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        className="size-[22px]"
-        aria-hidden
+      <button
+        type="button"
+        onClick={onClick}
+        className="pointer-events-auto flex h-[54px] items-center gap-1.5 rounded-full bg-accent pr-5 pl-4 font-bold text-accent-ink shadow-[0_6px_18px_rgba(0,0,0,.18)]"
       >
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-      Add task
-    </button>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          className="size-[22px]"
+          aria-hidden
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Add task
+      </button>
+    </div>
   );
 }
 

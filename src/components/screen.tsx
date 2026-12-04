@@ -278,6 +278,9 @@ export function hrefFor(tab: Tab, picked: string[], path = PATHS[tab]) {
   return query ? `${path}?${query}` : path;
 }
 
+// On a computer it stays within the content column (640 px), like the
+// screens above it (step 3a); a phone is narrower, so it fills the width.
+// While a pop-up is open it's hidden (globals.css, data-tab-bar).
 function TabBar({ current, picked }: { current: Tab; picked: string[] }) {
   // Done is opened from Today, so Today stays lit while you're there.
   const lit = current === "done" ? "today" : current;
@@ -285,7 +288,7 @@ function TabBar({ current, picked }: { current: Tab; picked: string[] }) {
     <nav
       aria-label="Screens"
       data-tab-bar=""
-      className="fixed inset-x-0 bottom-0 z-[6] grid grid-cols-5 border-t border-line bg-surface pr-[max(8px,env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(8px,env(safe-area-inset-left,0px))]"
+      className="fixed inset-x-0 bottom-0 z-[6] mx-auto max-w-[640px] min-[641px]:rounded-t-[14px] min-[641px]:border-x grid grid-cols-5 border-t border-line bg-surface pr-[max(8px,env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(8px,env(safe-area-inset-left,0px))]"
     >
       {TABS.map(({ tab, label, icon }) => (
         <Link
