@@ -2038,3 +2038,20 @@ Short entries, added as each new step is finished and committed.
     refused and the new one worked. The type check, lint, free checks and
     production build pass. I couldn't click through the screen myself (no
     browser tool this time), so the screen is covered by the iPhone tests.
+  - **Tested:** all my tests passed. iPhone: a wrong current password was
+    refused ("That's not your current password."); the real change showed
+    "Password changed" and I stayed signed in; Safari offered to save the
+    new password. Computer: after signing out, the old password was refused
+    and the new one worked.
+
+- **Dec 4 — iPhone testing on the dev server: buttons work again.** On the
+  iPhone the dev server opens at this computer's home-network address
+  (192.168.x.x:3000), and Settings wouldn't open there (fine on localhost).
+  Next.js 16 blocks its dev-only code (/_next/hmr) for any address but
+  localhost, which stopped the page's buttons. One setting in
+  next.config.ts, `allowedDevOrigins: ["192.168.*.*"]`, allows home-network
+  addresses (a pattern, so no real address is in the code). Dev server
+  only: the live site ignores it. Checked: the request that was refused on
+  the home-network address now goes through, and other addresses are still
+  refused.
+  - **Tested:** on the iPhone the gear opens Settings again.
