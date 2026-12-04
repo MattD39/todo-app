@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { signOut, signOutEverywhere } from "@/app/login/actions";
 import { clearSavedChat } from "./chat-store";
 import { ConfirmDialog } from "./confirm-dialog";
 import { RecentlyDeletedRow, RecentlyDeletedScreen, useRecentlyDeleted, type ConfirmRequest } from "./recently-deleted";
 import { CategoriesRow, CategoriesScreen, useCategories } from "./categories-settings";
+import { ChangePasswordScreen } from "./change-password";
 import { NotificationsSection, turnOffNotificationsHere } from "./notifications-settings";
 import { isTimeWheelOpen } from "./time-wheel";
 import { useBackdropClose } from "./use-backdrop-close";
@@ -17,7 +18,7 @@ import type { SettingsLoad } from "@/app/settings-actions";
 
 // The gear button in each screen's header, and the settings sheet it opens.
 // The sheet holds Notifications, Categories, Recently deleted, and last
-// your account (Sign out, Sign out of all devices).
+// your account (Change password, Sign out, Sign out of all devices).
 export function SettingsButton({ email }: { email: string }) {
   // While the sheet is open: everything it shows, loading in one request
   // that starts with the tap (settings-load.ts). null = closed.
@@ -55,10 +56,12 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
   const [binConfirm, setBinConfirm] = useState<ConfirmRequest | null>(null);
   const bin = useRecentlyDeleted(setBinConfirm, load);
   const categories = useCategories(setBinConfirm, load);
-  // Which screen the sheet shows: Settings, Categories or Recently deleted.
-  // `cameBackFrom`: returned from one, so focus goes back to its row.
-  const [view, setView] = useState<"settings" | "bin" | "categories">("settings");
-  const [cameBackFrom, setCameBackFrom] = useState<"bin" | "categories" | null>(null);
+  // Which screen the sheet shows: Settings, Categories, Recently deleted or
+  // Change password. `cameBackFrom`: returned from one, so focus goes back
+  // to its row.
+  const [view, setView] = useState<"settings" | "bin" | "categories" | "password">("settings");
+  const [cameBackFrom, setCameBackFrom] = useState<"bin" | "categories" | "password" | null>(null);
+  const passwordRowRef = useRef<HTMLButtonElement>(null);
   const backdropClose = useBackdropClose(onClose);
   // Swipe down to close (iPhone), on any screen. On every screen the header
   // stays put and only the part below it scrolls.
@@ -66,9 +69,16 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   const binScrollRef = useRef<HTMLDivElement>(null);
   const categoriesScrollRef = useRef<HTMLDivElement>(null);
+  const passwordScrollRef = useRef<HTMLDivElement>(null);
   useSwipeToClose(
     panelRef,
-    view === "bin" ? binScrollRef : view === "categories" ? categoriesScrollRef : settingsScrollRef,
+    view === "bin"
+      ? binScrollRef
+      : view === "categories"
+        ? categoriesScrollRef
+        : view === "password"
+          ? passwordScrollRef
+          : settingsScrollRef,
     onClose,
     view,
   );
@@ -88,6 +98,10 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
   }
 
   useModalDialog(dialogRef);
+  // Back from Change password: focus its row again (like Categories does).
+  useEffect(() => {
+    if (view === "settings" && cameBackFrom === "password") passwordRowRef.current?.focus();
+  }, [view, cameBackFrom]);
 
   return (
     <>
@@ -98,7 +112,8 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           if (reopened(e)) return;
           onClose();
         }}
-        // Escape on Recently deleted or Categories goes back to Settings first.
+        // Escape on Recently deleted, Categories or Change password goes back
+        // to Settings first.
         onCancel={(e) => {
           // Escape with a time wheel open only closes the wheel.
           if (isTimeWheelOpen()) {
@@ -135,6 +150,14 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
               onClose={onClose}
               scrollRef={categoriesScrollRef}
             />
+          </div>
+        ) : view === "password" ? (
+          // Same shape again.
+          <div
+            ref={panelRef}
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+          >
+            <ChangePasswordScreen email={email} onBack={backToSettings} onClose={onClose} scrollRef={passwordScrollRef} />
           </div>
         ) : (
           // As tall as its contents (up to 92% of the screen). The header
@@ -178,6 +201,17 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
                 <p className="mt-1.5 text-[0.95rem]">
                   Signed in as <b className="[overflow-wrap:anywhere]">{email}</b>
                 </p>
+                <button
+                  ref={passwordRowRef}
+                  type="button"
+                  onClick={() => setView("password")}
+                  className="mt-3.5 flex w-full items-center gap-2 rounded-xl border border-line bg-bg p-3 text-left font-bold"
+                >
+                  <span className="flex-1">Change password</span>
+                  <span aria-hidden className="text-[1.2rem] leading-none text-muted">
+                    ›
+                  </span>
+                </button>
                 {/* The same sign-out form as before; the button asks "are you sure?"
                   first, and a yes submits it. The server then sends you to /login. */}
                 <form ref={signOutForm} action={signOut}>

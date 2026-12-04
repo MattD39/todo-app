@@ -40,3 +40,14 @@ export function checkSignUpForm(email: string, password: string, confirm: string
   if (password !== confirm) return "The two passwords don't match.";
   return null;
 }
+
+// Settings → Change password: the form checks before anything is sent to
+// Supabase. Same length rule as sign-up. Returns a message, or null if fine.
+// (Whether the current password is right is checked on the server.)
+export function checkPasswordChange(current: string, next: string, confirm: string): string | null {
+  if (!current || !next || !confirm) return "Fill in all three boxes.";
+  if (next.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters for your new password.`;
+  if (next !== confirm) return "The two new passwords don't match.";
+  if (next === current) return "Your new password is the same as your current one.";
+  return null;
+}

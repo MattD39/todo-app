@@ -7,7 +7,8 @@
 //   - the list is read correctly (commas, spaces, capitals, blank entries);
 //   - an empty or missing list lets nobody in;
 //   - only exact matches count (no "almost the same" emails);
-//   - the form checks (missing fields, bad email, short password, mismatch).
+//   - the form checks (missing fields, bad email, short password, mismatch);
+//   - the Change password checks (empty box, short, mismatch, same as before).
 // Exits with an error if any check fails.
 
 import path from "node:path";
@@ -59,6 +60,17 @@ check(
   invites.checkSignUpForm("friend2@example.com", "short", "short")?.includes("at least") === true,
 );
 check("passwords don't match", invites.checkSignUpForm("friend2@example.com", good, good + "x")?.includes("match") === true);
+
+console.log("\nChange password checks");
+const now = "currentpw1";
+check("good change passes", invites.checkPasswordChange(now, good, good) === null);
+check("a box left empty", invites.checkPasswordChange("", good, good)?.includes("all three") === true);
+check(
+  `new password shorter than ${invites.MIN_PASSWORD_LENGTH} characters`,
+  invites.checkPasswordChange(now, "short", "short")?.includes("at least") === true,
+);
+check("new passwords don't match", invites.checkPasswordChange(now, good, good + "x")?.includes("match") === true);
+check("new password same as current", invites.checkPasswordChange(good, good, good)?.includes("same") === true);
 
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");
 if (failures) process.exit(1);

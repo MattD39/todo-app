@@ -2002,3 +2002,39 @@ Short entries, added as each new step is finished and committed.
   - README: a short "If a tester forgets their password" note.
   - **Tested:** my computer test passed (an unknown email is refused:
     "There's no account with that email… Nothing was changed.").
+
+- **Dec 4 — Change password in Settings.** Closes the known gap from the
+  reset command: a tester can now replace a password I set for them.
+  - **Where:** Settings → Account → **Change password** opens its own
+    screen (like Categories): Current password, New password (at least 8
+    characters, the same rule as sign-up) and Type the new password again.
+    It says "Password changed", and that other devices are signed out and
+    Claude or Grok need connecting again.
+  - **The current password is really checked.** Supabase would let a
+    signed-in person set a new password without the old one, so anyone
+    holding an unlocked phone could take the account over. The server
+    checks it with a separate, throwaway sign-in (closed straight away, so
+    this device's own sign-in isn't touched), and only then saves the new
+    password (changePassword in src/app/login/actions.ts).
+  - **Other devices are always signed out** (no tickbox), so an old
+    password someone else knew stops working everywhere. Supabase already
+    does this when a password changes; the app asks again to be sure. This
+    device stays signed in. Notifications on the other devices are left on
+    (this isn't the lost-phone button).
+  - **Also refused:** a box left empty, a new password under 8 characters,
+    two new passwords that don't match, and a new password the same as the
+    current one. These rules sit with the sign-up ones in src/lib/invites.ts,
+    so `npm run check:invites` now tests them too (free).
+  - **Password managers:** a hidden email box tells iPhone Passwords which
+    account the new password belongs to.
+  - **Checked first:** Supabase's "Secure password change" setting (which
+    would ask for an email code, and there's no email service) is off. Tried
+    on a temporary account whose sign-in was set back 25 hours: the change
+    still went through.
+  - **Checked on the computer** (dev server, temporary accounts deleted
+    afterwards), calling the real server action as the page does: each wrong
+    form got its own message; a right one changed the password; the browser
+    stayed signed in; a pretend phone was signed out; the old password was
+    refused and the new one worked. The type check, lint, free checks and
+    production build pass. I couldn't click through the screen myself (no
+    browser tool this time), so the screen is covered by the iPhone tests.
