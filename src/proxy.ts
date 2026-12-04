@@ -12,7 +12,8 @@ import { supabaseConfig } from "@/lib/supabase/config";
 // the page checks its own secret key instead (src/app/api/push/run/route.ts).
 // /signup is "Create account"; only emails on the invite list get an account
 // (src/app/signup/actions.ts).
-const PUBLIC_PATHS = ["/login", "/signup", "/api/mcp", "/.well-known", "/api/push/run"];
+// /warm-up is the warm-up timer's page (step 2d-1), locked the same way.
+const PUBLIC_PATHS = ["/login", "/signup", "/api/mcp", "/.well-known", "/api/push/run", "/warm-up"];
 
 // Runs before every page request. Two jobs:
 // 1. Keep the Supabase login fresh. Login tokens expire after about an hour; this

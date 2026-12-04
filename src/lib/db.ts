@@ -59,3 +59,10 @@ export async function listPushRecipients(): Promise<{ userId: string; timeZone: 
     FROM "PushDevice" d
     LEFT JOIN auth.users u ON u.id = d."userId"`;
 }
+
+// For the warm-up page only (src/app/warm-up/page.tsx, step 2d-1): opens or
+// reuses this server's database connection so the next real visit finds it
+// ready. Reads no table at all, so it can't see anyone's data.
+export async function pingDatabase(): Promise<void> {
+  await db.$queryRaw`SELECT 1`;
+}

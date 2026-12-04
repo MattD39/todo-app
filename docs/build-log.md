@@ -1852,3 +1852,30 @@ Short entries, added as each new step is finished and committed.
     account, signing in) and iPhone checks passed (layout, the box being
     typed in stays above the keyboard, Create account). The production
     build passes.
+
+- **Dec 4 — Faster loading, part 2 (2d-1): a warm-up page.** The first open
+  after a quiet spell took about 2 s; awake, screens answer in about 0.2 s.
+  - **Measured first (2d-1a):** Claude timed the live site with a temporary
+    test account (one made-up task and list; deleted afterwards and checked
+    gone; sign-ups stayed closed). After 2 or 4 minutes of quiet, Today
+    still opened in 0.4–0.55 s; after 7 or 15 minutes it took 1.85–2.0 s
+    (the outline in 0.3 s, then about 1.6 s more for the tasks). Calendar
+    and a list were fast once Today had woken things. The notification
+    timer was calling /api/push/run every 5 minutes the whole time, so that
+    doesn't keep the screens awake: they run in a separate part of the site
+    and fall asleep somewhere between 4 and 7 minutes.
+  - **The page:** /warm-up opens the database connection (`SELECT 1`, which
+    reads no table) and answers "ok". It's a page rather than an /api route
+    so it runs where the screens run. Locked like /api/push/run: only a
+    request with the secret key (CRON_SECRET) gets in; a browser visit gets
+    "not found". It reads no tasks, lists or accounts. The key check is now
+    one shared helper (src/lib/cron-secret.ts) used by both pages.
+  - **Cost (Vercel free plan):** about 10,800 calls a month at every 4
+    minutes, estimated 3–6 GB-hrs of the 360 a month (current use is about
+    125). The first day's Usage chart gets checked for a jump of about
+    48 GB-hrs, which would mean Vercel charges for keeping it awake all day.
+  - **Checked on the computer** (production build run locally): no key or a
+    wrong key → "not found"; the right key → "ok"; /api/push/run still
+    refuses a wrong key and lets the right one in (a dry run); a signed-out
+    visit to Today still goes to Sign in. The production build passes. The
+    4-minute timer itself is a database change that comes next.
