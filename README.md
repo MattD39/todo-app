@@ -135,6 +135,7 @@ Works in the iPhone home-screen app (iOS 16.4 or later) and in desktop browsers.
 - **Reminders** 5, 15, 30 or 60 minutes before any task with a time. Tapping one opens the app on that task, highlighted.
 - **Your rules:** quiet hours, a switch for each kind, and task names hidden on the lock screen unless you turn them on.
 - **Honest hints:** the task editor says "Reminder at 5:30 PM" only when one will really come. Claude says "if notifications are on" and never claims it set one.
+- **Keeps working by itself:** if a device loses its notification sign-up (iPhones sometimes drop it), the app quietly signs up again the next time it opens, with no tap, but only if notifications were turned on for that account on that device. Turning notifications off or signing out on that device stops this, and after "Sign out of all devices" the server refuses it.
 
 ```
  Supabase Cron (every 5 min) ──POST + secret key──▶ /api/push/run
