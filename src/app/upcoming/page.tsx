@@ -7,7 +7,7 @@ import { loadScreen, Screen, ScreenLoading, Status, type SearchParams } from "@/
 // The Upcoming screen: everything due after today, grouped by day.
 export default function UpcomingPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="mx-auto max-w-[640px] px-4 pb-40">
+    <main className="mx-auto max-w-[40rem] px-4 pb-40">
       <Suspense fallback={<ScreenLoading tab="upcoming" />}>
         <Upcoming searchParams={searchParams} />
       </Suspense>

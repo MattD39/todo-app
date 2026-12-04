@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "List · To-Do" };
 // Delete list) and the Add box. Below: its items (not ticked, then ticked).
 export default function OneListPage({ params, searchParams }: PageProps<"/lists/[id]">) {
   return (
-    <main className="mx-auto max-w-[640px] px-4">
+    <main className="mx-auto max-w-[40rem] px-4">
       {/* No bottom padding: the Lists box adds its own measured space (lists-frame.tsx). */}
       <Suspense fallback={<ScreenLoading tab="lists" />}>
         <OneList params={params} searchParams={searchParams} />

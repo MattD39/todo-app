@@ -54,7 +54,7 @@ export function SelectionBar() {
     <div
       role="toolbar"
       aria-label="Selected tasks"
-      className="fixed inset-x-0 bottom-0 z-[7] mx-auto max-w-[640px] min-[641px]:rounded-t-[14px] min-[641px]:border-x flex h-[calc(4rem+env(safe-area-inset-bottom,0px))] items-start justify-between gap-2 border-t border-line bg-surface pt-2.5 pr-[max(16px,env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(16px,env(safe-area-inset-left,0px))]"
+      className="fixed inset-x-0 bottom-0 z-[7] mx-auto max-w-[40rem] min-[641px]:rounded-t-[14px] min-[641px]:border-x flex h-[calc(4rem+env(safe-area-inset-bottom,0px))] items-start justify-between gap-2 border-t border-line bg-surface pt-2.5 pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(1rem,env(safe-area-inset-left,0px))]"
     >
       <button type="button" onClick={edit.stop} disabled={deleting} className={`${button} text-accent`}>
         Cancel

@@ -182,7 +182,7 @@ function Switch({
       />
       <span
         aria-hidden
-        className="relative mt-0.5 h-[28px] w-[48px] flex-none rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-[3px] after:left-[3px] after:size-[22px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-[20px]"
+        className="relative mt-0.5 h-[1.75rem] w-[3rem] flex-none rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-[0.1875rem] after:left-[0.1875rem] after:size-[1.375rem] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-[1.25rem]"
       />
     </label>
   );

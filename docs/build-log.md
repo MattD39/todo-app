@@ -1773,3 +1773,35 @@ Short entries, added as each new step is finished and committed.
     and back when it closes; in Edit mode the Select bar sits exactly where
     the tab bar was). The production build passes. iPhone tests come after
     the push.
+  - **iPhone tests passed** (after pushing bb479f1): Today, Lists and Chat
+    look the same as before; Add task brings the keyboard up straight away
+    with the button and tab bar gone, and both come back on Close; Edit's
+    Select bar covers the tab bar as before.
+
+- **Dec 3 — Bigger text on computers (3b).** On a computer the text felt
+  small. Now, when the window is at least 1024 px wide and I'm using a mouse
+  or trackpad, everything is 12.5% bigger (base text 16 → 18 px), and the
+  column grows from 640 to 720 px so lines don't get cramped. Phones never
+  match (no mouse), so the iPhone looks exactly as before.
+  - **Getting ready (3b-1):** most sizes in the app were already relative to
+    the base text size, so they grow with it, but 83 were fixed in pixels
+    (the column, the Add task button and its spacing, the toast, icons…).
+    Mixing the two would have put things out of place, like the Add task
+    button sitting on the taller tab bar. Those 83 now follow the base size
+    too. Claude checked this changed nothing on its own: 22 screenshots
+    before and after, at phone and computer size, were identical apart from
+    one pixel at the corner of the "Add a step" box (rounding, invisible).
+  - **Left fixed on purpose:** corner roundness, borders, shadows, and the
+    time wheel, whose row size is also used to work out which row you've
+    scrolled to. Its numbers grow a little inside the same rows; Claude's
+    close-ups showed them comfortably inside, nothing cramped or cut off.
+  - **The bigger size (3b-2):** one rule in globals.css. Claude's checks on
+    a computer-size screen: base 18 px and a 720 px column; a 1000 px wide
+    window stays at 16 px; the phone screenshots were still identical. The
+    tab bar labels, Calendar grid, Lists rows and Chat fit without crowding.
+    Temporary test accounts were deleted afterwards.
+  - **Tested:** both computer tests passed (text bigger on Today, Calendar,
+    a list, Chat, Settings and New task with nothing overlapping, the time
+    wheel readable; narrowing the window below about 1024 px brings the
+    normal size back). 18 px felt right, so it stays. The production build
+    passes. The iPhone check comes after the push.

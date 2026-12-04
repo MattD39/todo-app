@@ -23,7 +23,7 @@ export function CategoryChips({ categories, picked }: { categories: string[]; pi
     return query ? `${pathname}?${query}` : pathname;
   };
 
-  const chip = "flex-none rounded-full border px-3 py-[5px] text-[0.88rem]";
+  const chip = "flex-none rounded-full border px-3 py-[0.3125rem] text-[0.88rem]";
   const on = "border-ink bg-ink text-bg";
   const off = "border-line bg-surface text-muted";
   return (

@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Allow access · To-Do" };
 // sends you to sign in and back here if you aren't.
 export default function ConsentPage({ searchParams }: PageProps<"/oauth/consent">) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[440px] flex-col justify-center px-4 py-10">
+    <main className="mx-auto flex min-h-dvh max-w-[27.5rem] flex-col justify-center px-4 py-10">
       <h1 className="font-display text-[1.75rem] leading-tight font-bold tracking-tight">To-Do</h1>
       <Suspense fallback={<p className="mt-4 text-muted">Loading…</p>}>
         <Consent searchParams={searchParams} />

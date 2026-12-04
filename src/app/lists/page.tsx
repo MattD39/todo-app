@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Lists · To-Do" };
 // Packing): no dates, so they never show on Today, Upcoming or Calendar.
 export default function ListsPage({ searchParams }: PageProps<"/lists">) {
   return (
-    <main className="mx-auto max-w-[640px] px-4">
+    <main className="mx-auto max-w-[40rem] px-4">
       {/* No bottom padding: the Lists box adds its own measured space (lists-frame.tsx). */}
       <Suspense fallback={<ScreenLoading tab="lists" />}>
         <Lists searchParams={searchParams} />

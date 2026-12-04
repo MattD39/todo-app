@@ -8,7 +8,7 @@ import { loadScreen, Screen, ScreenLoading, type SearchParams } from "@/componen
 // The Calendar screen: a month grid, and the selected day's tasks under it.
 export default function CalendarPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="mx-auto max-w-[640px] px-4 pb-40">
+    <main className="mx-auto max-w-[40rem] px-4 pb-40">
       <Suspense fallback={<ScreenLoading tab="calendar" />}>
         <Calendar searchParams={searchParams} />
       </Suspense>

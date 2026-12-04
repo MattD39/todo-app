@@ -105,9 +105,9 @@ export function CheckButton({
               ? `Mark "${task.title}" as not done`
               : `Mark "${task.title}" as done`
         }
-        className={`group -m-[9px] flex-none p-[9px] ${locked ? "opacity-45" : ""}`}
+        className={`group -m-[0.5625rem] flex-none p-[0.5625rem] ${locked ? "opacity-45" : ""}`}
       >
-        <span className={`mt-px grid size-[26px] place-items-center rounded-full border-2 ${ring}`}>
+        <span className={`mt-px grid size-[1.625rem] place-items-center rounded-full border-2 ${ring}`}>
           <svg
             viewBox="0 0 24 24"
             fill="none"

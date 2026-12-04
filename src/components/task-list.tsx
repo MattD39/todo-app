@@ -32,7 +32,7 @@ export function TaskGroup({
 }) {
   if (tasks.length === 0) return null;
   return (
-    <section className="mt-[18px]">
+    <section className="mt-[1.125rem]">
       <h2
         className={`mb-2 flex justify-between font-mono text-[0.74rem] font-medium tracking-[0.08em] uppercase ${
           warn ? "text-high" : "text-muted"
@@ -88,7 +88,7 @@ function TaskRow({
       {planned ? (
         // A later repeat can't be ticked (only the next one can), so a faint
         // ↻ sits where the tick box would be.
-        <span aria-hidden className="mt-px grid size-[26px] flex-none place-items-center text-muted opacity-60">
+        <span aria-hidden className="mt-px grid size-[1.625rem] flex-none place-items-center text-muted opacity-60">
           ↻
         </span>
       ) : (
@@ -104,7 +104,7 @@ function TaskRow({
         <div className={`font-bold [overflow-wrap:anywhere] ${task.done ? "text-muted line-through" : ""}`}>
           {task.title}
         </div>
-        <div className="mt-[3px] flex flex-wrap gap-x-2.5 gap-y-1 text-[0.82rem] text-muted empty:hidden">
+        <div className="mt-[0.1875rem] flex flex-wrap gap-x-2.5 gap-y-1 text-[0.82rem] text-muted empty:hidden">
           {task.priority === "high" && !task.done && <span className="font-bold text-high">High</span>}
           {task.category && <span>{task.category.name}</span>}
           {due && (

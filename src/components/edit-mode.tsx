@@ -106,7 +106,7 @@ export function EditButton() {
       type="button"
       onClick={edit.editing ? edit.stop : edit.start}
       aria-pressed={edit.editing}
-      className={`flex-none rounded-full px-3 py-[5px] text-[0.88rem] font-bold ${
+      className={`flex-none rounded-full px-3 py-[0.3125rem] text-[0.88rem] font-bold ${
         edit.editing ? "bg-accent text-accent-ink" : "text-accent"
       }`}
     >

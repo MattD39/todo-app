@@ -112,7 +112,7 @@ function SignInDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn
         onClose();
       }}
       {...backdropClose}
-      className="m-auto w-[min(360px,calc(100%-32px))] rounded-[18px] bg-bg p-0 text-ink backdrop:bg-[rgba(10,16,12,.45)]"
+      className="m-auto w-[min(22.5rem,calc(100%-2rem))] rounded-[18px] bg-bg p-0 text-ink backdrop:bg-[rgba(10,16,12,.45)]"
     >
       <form onSubmit={submit} className="sheet-in flex flex-col gap-3.5 p-5">
         <div>

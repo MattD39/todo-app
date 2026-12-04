@@ -15,11 +15,11 @@ export function ChatTabDot() {
       <>
         <span
           aria-hidden
-          className="absolute -top-1.5 -right-3 flex items-center gap-[2px] rounded-full bg-accent px-[4px] py-[3px] ring-2 ring-surface"
+          className="absolute -top-1.5 -right-3 flex items-center gap-[0.125rem] rounded-full bg-accent px-[0.25rem] py-[0.1875rem] ring-2 ring-surface"
         >
-          <span className="typing-dot size-[3px] rounded-full bg-accent-ink" />
-          <span className="typing-dot size-[3px] rounded-full bg-accent-ink" />
-          <span className="typing-dot size-[3px] rounded-full bg-accent-ink" />
+          <span className="typing-dot size-[0.1875rem] rounded-full bg-accent-ink" />
+          <span className="typing-dot size-[0.1875rem] rounded-full bg-accent-ink" />
+          <span className="typing-dot size-[0.1875rem] rounded-full bg-accent-ink" />
         </span>
         <span className="sr-only">(Claude is replying)</span>
       </>

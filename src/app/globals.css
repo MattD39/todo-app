@@ -61,12 +61,26 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 16px;
+  /* 1rem = the page's base size: 16px, or bigger on a computer (step 3b).
+     Sizes across the app are in rem too, so they all grow together. */
+  font-size: 1rem;
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
   /* Keep content clear of the notch and home bar on iPhone. */
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Bigger on a computer (step 3b): the base size goes from 16px to 18px
+   (+12.5%) when the window is at least 1024px wide AND you're using a
+   mouse or trackpad. Text, spacing and the column (40rem: 640px, or 720px
+   here) all grow together, since they're sized in rem. Phones never match
+   (no mouse), so they stay exactly as they are. 112.5% rather than 18px so
+   a bigger default text size chosen in the browser still counts. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  html {
+    font-size: 112.5%;
+  }
 }
 
 html {
@@ -222,10 +236,10 @@ html[data-keyboard="open"] [data-tab-bar] {
    the box that matches the visible screen, just above the tab bar, or just
    above the iPhone keyboard while you're typing (the tab bar is hidden then). */
 .lists-toast {
-  bottom: calc(4rem + 16px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(4rem + 1rem + env(safe-area-inset-bottom, 0px));
 }
 html[data-keyboard="open"] .lists-toast {
-  bottom: 16px;
+  bottom: 1rem;
 }
 
 /* Microsoft Edge adds its own "show password" eye inside password boxes.

@@ -162,7 +162,7 @@ export function StepsEditor({ taskId, initialSteps }: { taskId: string | null; i
   return (
     <>
       <fieldset ref={fieldsetRef} className={fieldLabel}>
-        <legend className="mb-[5px] flex w-full justify-between">
+        <legend className="mb-[0.3125rem] flex w-full justify-between">
           <span>Steps</span>
           {steps.length > 0 && (
             <span className="font-normal">
@@ -188,7 +188,7 @@ export function StepsEditor({ taskId, initialSteps }: { taskId: string | null; i
                   className="group flex-none p-2 disabled:opacity-50"
                 >
                   <span
-                    className={`grid size-[22px] place-items-center rounded-full border-2 ${
+                    className={`grid size-[1.375rem] place-items-center rounded-full border-2 ${
                       step.done ? "border-accent bg-accent text-accent-ink" : "border-muted text-muted"
                     }`}
                   >

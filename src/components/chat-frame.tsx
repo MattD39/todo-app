@@ -22,7 +22,7 @@ export function ChatFrame({ children }: { children: React.ReactNode }) {
   return (
     <main
       ref={ref}
-      className="chat-frame fixed inset-x-0 top-0 mx-auto flex h-dvh w-full max-w-[640px] flex-col px-4 pt-[env(safe-area-inset-top,0px)]"
+      className="chat-frame fixed inset-x-0 top-0 mx-auto flex h-dvh w-full max-w-[40rem] flex-col px-4 pt-[env(safe-area-inset-top,0px)]"
     >
       {children}
     </main>

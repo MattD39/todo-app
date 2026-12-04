@@ -288,14 +288,14 @@ function TabBar({ current, picked }: { current: Tab; picked: string[] }) {
     <nav
       aria-label="Screens"
       data-tab-bar=""
-      className="fixed inset-x-0 bottom-0 z-[6] mx-auto max-w-[640px] min-[641px]:rounded-t-[14px] min-[641px]:border-x grid grid-cols-5 border-t border-line bg-surface pr-[max(8px,env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(8px,env(safe-area-inset-left,0px))]"
+      className="fixed inset-x-0 bottom-0 z-[6] mx-auto max-w-[40rem] min-[641px]:rounded-t-[14px] min-[641px]:border-x grid grid-cols-5 border-t border-line bg-surface pr-[max(0.5rem,env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[max(0.5rem,env(safe-area-inset-left,0px))]"
     >
       {TABS.map(({ tab, label, icon }) => (
         <Link
           key={tab}
           href={hrefFor(tab, picked)}
           aria-current={tab === lit ? "page" : undefined}
-          className={`flex h-16 flex-col items-center justify-center gap-[3px] text-[0.74rem] ${
+          className={`flex h-16 flex-col items-center justify-center gap-[0.1875rem] text-[0.74rem] ${
             tab === lit ? "font-bold text-accent" : "text-muted"
           }`}
         >
@@ -308,7 +308,7 @@ function TabBar({ current, picked }: { current: Tab; picked: string[] }) {
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden
-              className="size-[22px]"
+              className="size-[1.375rem]"
             >
               {icon}
             </svg>

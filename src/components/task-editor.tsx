@@ -222,12 +222,12 @@ function AddTaskFab({ onClick }: { onClick: () => void }) {
   return (
     <div
       data-add-task=""
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(64px+18px+env(safe-area-inset-bottom,0px))] z-[7] mx-auto flex max-w-[640px] justify-end pr-[calc(max(16px,env(safe-area-inset-right,0px))+4px)]"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+1.125rem+env(safe-area-inset-bottom,0px))] z-[7] mx-auto flex max-w-[40rem] justify-end pr-[calc(max(1rem,env(safe-area-inset-right,0px))+0.25rem)]"
     >
       <button
         type="button"
         onClick={onClick}
-        className="pointer-events-auto flex h-[54px] items-center gap-1.5 rounded-full bg-accent pr-5 pl-4 font-bold text-accent-ink shadow-[0_6px_18px_rgba(0,0,0,.18)]"
+        className="pointer-events-auto flex h-[3.375rem] items-center gap-1.5 rounded-full bg-accent pr-5 pl-4 font-bold text-accent-ink shadow-[0_6px_18px_rgba(0,0,0,.18)]"
       >
         <svg
           viewBox="0 0 24 24"
@@ -235,7 +235,7 @@ function AddTaskFab({ onClick }: { onClick: () => void }) {
           stroke="currentColor"
           strokeWidth="2.4"
           strokeLinecap="round"
-          className="size-[22px]"
+          className="size-[1.375rem]"
           aria-hidden
         >
           <path d="M12 5v14M5 12h14" />
@@ -399,7 +399,7 @@ function TaskSheet({
       {/* scroll-pt keeps a box you tap from hiding under the sticky top bar. */}
       <div
         ref={panelRef}
-        className="sheet-in absolute inset-x-0 bottom-0 mx-auto max-h-[92%] w-full max-w-[640px] scroll-pt-20 overflow-y-auto overscroll-contain rounded-t-[18px] bg-bg px-[max(16px,env(safe-area-inset-left,0px))] pb-[calc(20px+env(safe-area-inset-bottom,0px))] text-ink"
+        className="sheet-in absolute inset-x-0 bottom-0 mx-auto max-h-[92%] w-full max-w-[40rem] scroll-pt-20 overflow-y-auto overscroll-contain rounded-t-[18px] bg-bg px-[max(1rem,env(safe-area-inset-left,0px))] pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-ink"
       >
         {/* The top bar stays put while the form scrolls under it, iPhone-style:
             Close on the left, Add / Save on the right, always in reach. */}
@@ -492,8 +492,8 @@ function TaskSheet({
           />
 
           <fieldset className={fieldLabel}>
-            <legend className="mb-[5px]">Priority</legend>
-            <div className="grid grid-cols-3 gap-[3px] rounded-[10px] bg-sunk p-[3px]">
+            <legend className="mb-[0.3125rem]">Priority</legend>
+            <div className="grid grid-cols-3 gap-[0.1875rem] rounded-[10px] bg-sunk p-[0.1875rem]">
               {PRIORITY_OPTIONS.map((p) => (
                 <label key={p.value} className={`${segment} ${p.checkedColor}`}>
                   <input
@@ -560,8 +560,8 @@ function TaskSheet({
           )}
 
           <fieldset className={fieldLabel}>
-            <legend className="mb-[5px]">Repeats</legend>
-            <div className="grid grid-cols-4 gap-[3px] rounded-[10px] bg-sunk p-[3px]">
+            <legend className="mb-[0.3125rem]">Repeats</legend>
+            <div className="grid grid-cols-4 gap-[0.1875rem] rounded-[10px] bg-sunk p-[0.1875rem]">
               {REPEAT_OPTIONS.map((r) => (
                 <label key={r.value} className={`${segment} has-checked:text-ink`}>
                   <input
@@ -584,7 +584,7 @@ function TaskSheet({
               maxLength={5000}
               defaultValue={task?.notes}
               placeholder="Phone numbers, links, details"
-              className={`${input} min-h-[72px] resize-y`}
+              className={`${input} min-h-[4.5rem] resize-y`}
             />
           </label>
 
@@ -635,7 +635,7 @@ function DeleteButton({ taskId, onDeleted }: { taskId: string; onDeleted: () => 
         type="button"
         onClick={handleClick}
         disabled={deleting}
-        className={`w-full rounded-xl border p-[11px] font-bold disabled:opacity-60 ${
+        className={`w-full rounded-xl border p-[0.6875rem] font-bold disabled:opacity-60 ${
           armed ? "border-high bg-high text-bg" : "border-line text-high"
         }`}
       >

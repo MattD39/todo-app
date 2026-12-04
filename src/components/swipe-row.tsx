@@ -98,7 +98,7 @@ export function SwipeRow({
       // Keyboard focus in edit mode: a 2px ring drawn inside the row, on top
       // of everything in it (the row clips the browser's own outline down to a
       // thin line along the top). Only for Tab focus, not clicks.
-      className="relative overflow-hidden border-t border-line outline-none first:border-t-0 focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-[3px] focus-visible:after:z-[2] focus-visible:after:rounded-[10px] focus-visible:after:shadow-[inset_0_0_0_2px_var(--accent)]"
+      className="relative overflow-hidden border-t border-line outline-none first:border-t-0 focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-[0.1875rem] focus-visible:after:z-[2] focus-visible:after:rounded-[10px] focus-visible:after:shadow-[inset_0_0_0_2px_var(--accent)]"
       {...(editing && {
         role: "checkbox",
         "aria-checked": selected,
@@ -142,7 +142,7 @@ export function SwipeRow({
           style={{ width: DELETE_WIDTH }}
         >
           <span
-            className={`grid size-[26px] place-items-center rounded-full border-2 text-[0.9rem] font-bold ${
+            className={`grid size-[1.625rem] place-items-center rounded-full border-2 text-[0.9rem] font-bold ${
               selected ? "border-accent bg-accent text-accent-ink" : "border-muted bg-surface"
             }`}
           >

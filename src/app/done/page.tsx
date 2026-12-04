@@ -11,7 +11,7 @@ import { hrefFor, loadScreen, Screen, ScreenLoading, Status, type SearchParams }
 // everything else about it is unchanged.
 export default function DonePage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="mx-auto max-w-[640px] px-4 pb-40">
+    <main className="mx-auto max-w-[40rem] px-4 pb-40">
       <Suspense fallback={<ScreenLoading tab="done" />}>
         <Done searchParams={searchParams} />
       </Suspense>

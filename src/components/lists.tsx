@@ -719,7 +719,7 @@ function TickCircle({ ticked }: { ticked: boolean }) {
   return (
     <span
       aria-hidden
-      className={`flex size-[22px] flex-none items-center justify-center rounded-full border-2 ${
+      className={`flex size-[1.375rem] flex-none items-center justify-center rounded-full border-2 ${
         ticked ? "border-accent bg-accent text-accent-ink" : "border-muted"
       }`}
     >
@@ -779,7 +779,7 @@ const noSubscribe = () => () => {};
 // ─── Small pop-ups ───────────────────────────────────────────────────────────
 
 const dialogClass =
-  "m-auto w-[min(360px,calc(100%-32px))] rounded-[18px] bg-bg p-0 text-ink backdrop:bg-[rgba(10,16,12,.45)]";
+  "m-auto w-[min(22.5rem,calc(100%-2rem))] rounded-[18px] bg-bg p-0 text-ink backdrop:bg-[rgba(10,16,12,.45)]";
 
 // The ⋯ menu: Rename, Delete list, Cancel.
 function MenuDialog({

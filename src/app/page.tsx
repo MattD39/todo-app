@@ -9,7 +9,7 @@ import { hrefFor, loadScreen, Screen, ScreenLoading, Status, type SearchParams }
 // "See done tasks →" link to Done (which used to be a tab).
 export default function TodayPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="mx-auto max-w-[640px] px-4 pb-40">
+    <main className="mx-auto max-w-[40rem] px-4 pb-40">
       {/* Depends on who's signed in and their time zone, so it loads fresh on
           each visit behind a Suspense boundary. */}
       <Suspense fallback={<ScreenLoading tab="today" />}>

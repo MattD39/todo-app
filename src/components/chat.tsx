@@ -303,7 +303,7 @@ export function Chat() {
       >
         {/* The photo going with your next message (or a note about it). */}
         {(attached || preparingPhoto || photoNote) && (
-          <div className="mx-auto flex max-w-[640px] items-center gap-3 px-4 pt-2.5">
+          <div className="mx-auto flex max-w-[40rem] items-center gap-3 px-4 pt-2.5">
             {attached && (
               <div className="relative flex-none">
                 {/* A data: URL made on this device, so next/image has nothing to optimise. */}
@@ -334,7 +334,7 @@ export function Chat() {
             </p>
           </div>
         )}
-        <div className="mx-auto flex max-w-[640px] gap-2 px-4 py-2.5">
+        <div className="mx-auto flex max-w-[40rem] gap-2 px-4 py-2.5">
           {/* Always on screen, so a long chat needs no scrolling to clear. It sits
               near Send, so it asks first. */}
           {messages.length > 0 && (

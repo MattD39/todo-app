@@ -90,7 +90,7 @@ export function MonthCalendar({
             const isSelected = day === selected;
             const isToday = day === today;
             const mark = marks[day];
-            const className = `flex aspect-[1/1.05] flex-col items-center justify-center gap-[3px] rounded-[10px] tabular-nums ${
+            const className = `flex aspect-[1/1.05] flex-col items-center justify-center gap-[0.1875rem] rounded-[10px] tabular-nums ${
               isSelected ? "bg-ink text-bg" : ""
             } ${inMonth ? "" : "text-muted opacity-45"}`;
             const label = [
@@ -168,7 +168,7 @@ export function MonthCalendar({
 function MovedOn({ ticks, today }: { ticks: TickDTO[]; today: string }) {
   if (ticks.length === 0) return null;
   return (
-    <ul aria-label="Moved on" className="mt-[18px] flex flex-col gap-1.5 px-1 text-[0.86rem] text-muted">
+    <ul aria-label="Moved on" className="mt-[1.125rem] flex flex-col gap-1.5 px-1 text-[0.86rem] text-muted">
       {ticks.map((t) => (
         <li key={t.completionId} className="flex gap-2">
           <span aria-hidden className="text-accent">
@@ -200,9 +200,9 @@ function Dots({ mark, onDark }: { mark: DayMark | undefined; onDark: boolean }) 
   const color = onDark ? "bg-bg" : mark?.overdue ? "bg-high" : "bg-accent";
   const faintColor = onDark ? "bg-bg opacity-40" : "bg-accent opacity-30";
   return (
-    <span aria-hidden className="flex h-[5px] gap-0.5">
+    <span aria-hidden className="flex h-[0.3125rem] gap-0.5">
       {Array.from({ length: solid + faint }, (_, i) => (
-        <i key={i} className={`size-[5px] rounded-full ${i < solid ? color : faintColor}`} />
+        <i key={i} className={`size-[0.3125rem] rounded-full ${i < solid ? color : faintColor}`} />
       ))}
     </span>
   );

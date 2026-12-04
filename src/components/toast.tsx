@@ -39,7 +39,7 @@ export function useToastState() {
 // The toast itself. `placement`: where it sits; by default fixed above the
 // tab bar and the Add task button. The Lists screens put it inside their own
 // box instead, so it can sit above the iPhone keyboard (lists-frame.tsx).
-const DEFAULT_PLACEMENT = "fixed bottom-[calc(64px+86px+env(safe-area-inset-bottom,0px))]";
+const DEFAULT_PLACEMENT = "fixed bottom-[calc(4rem+5.375rem+env(safe-area-inset-bottom,0px))]";
 export function ToastBubble({
   current,
   hide,
@@ -53,7 +53,7 @@ export function ToastBubble({
     // aria-live: screen readers announce the message when it appears.
     <div role="status" aria-live="polite">
       {current && (
-        <div className={`${placement} left-1/2 z-30 flex w-max max-w-[calc(100%-32px)] -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-center text-[0.9rem] text-bg`}>
+        <div className={`${placement} left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-center text-[0.9rem] text-bg`}>
           <span>{current.message}</span>
           {current.action && (
             <button
