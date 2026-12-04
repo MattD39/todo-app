@@ -1805,3 +1805,21 @@ Short entries, added as each new step is finished and committed.
     wheel readable; narrowing the window below about 1024 px brings the
     normal size back). 18 px felt right, so it stays. The production build
     passes. The iPhone check comes after the push.
+  - **iPhone test passed** (after pushing 069b123): Today, Lists and the
+    New task form look the same as before.
+
+- **Dec 4 — Keyboard closes with the New task form (fix).** On the iPhone,
+  closing the New task form (Close, or a tap outside it) left the keyboard
+  and its up/down/tick bar open over Today.
+  - **Cause:** Add task first puts the cursor in an invisible text box (the
+    iPhone only opens its keyboard if a text box gets the cursor during the
+    tap), then moves it into the form. When a pop-up closes properly, the
+    browser puts the cursor back where it was before: in that invisible box,
+    which kept the keyboard up. It started on Dec 1 (Lists 2b, "safe
+    pop-ups"), when every pop-up began closing properly instead of just
+    being removed. Escape already handled it; Close and tapping outside
+    didn't. Not caused by 3a.
+  - **Fix:** however the form closes, if the cursor landed in the invisible
+    box, it's taken out, so the keyboard closes. Opening is unchanged. On the
+    computer this also means Enter opens Add task again straight after
+    closing the form.

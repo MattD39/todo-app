@@ -212,6 +212,13 @@ function AddTaskButton({ onClick, enterToAdd }: { onClick: () => void; enterToAd
   );
 }
 
+// Takes focus off the invisible keyboard opener (see AddTaskButton) if it
+// has it, so no keyboard stays up and Enter-to-add works again.
+function letGoOfKeyboardOpener() {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active.dataset.keyboardOpener !== undefined) active.blur();
+}
+
 // Sits at the right edge of the content column: an invisible strip as wide
 // as the column (640 px at most) holds it, so on a computer it lines up with
 // the screen instead of the window's edge, and on a phone it's where it
@@ -347,7 +354,15 @@ function TaskSheet({
     if (!dialog) return;
     openModal(dialog); // never fails, even coming back to a page kept in the background
     if (isNew) titleRef.current?.focus();
-    return closeOnLeave(dialog);
+    const close = closeOnLeave(dialog);
+    return () => {
+      close();
+      // Closing the box puts focus back where it was before it opened: for
+      // Add task, the invisible keyboard opener, a text box, which kept the
+      // iPhone keyboard up over the screen after Close or a tap outside
+      // (found Dec 3). Let go of it, so the keyboard closes with the sheet.
+      letGoOfKeyboardOpener();
+    };
   }, [isNew]);
   useFitVisibleScreen(dialogRef);
   const backdropClose = useBackdropClose(onClose);
@@ -388,8 +403,7 @@ function TaskSheet({
         // Closing with Escape hands focus back to whatever had it before the
         // sheet opened: for Add task, the invisible keyboard opener. Let go of
         // it so typing doesn't vanish into it (and no keyboard pops up).
-        const active = document.activeElement;
-        if (active instanceof HTMLElement && active.dataset.keyboardOpener !== undefined) active.blur();
+        letGoOfKeyboardOpener();
         onClose();
       }}
       // A tap on the dimmed area (the dialog itself, outside the panel) closes it.
