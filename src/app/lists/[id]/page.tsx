@@ -13,7 +13,7 @@ export default function OneListPage({ params, searchParams }: PageProps<"/lists/
   return (
     <main className="mx-auto max-w-[40rem] px-4">
       {/* No bottom padding: the Lists box adds its own measured space (lists-frame.tsx). */}
-      <Suspense fallback={<ScreenLoading tab="lists" />}>
+      <Suspense fallback={<ScreenLoading tab="lists" list />}>
         <OneList params={params} searchParams={searchParams} />
       </Suspense>
     </main>

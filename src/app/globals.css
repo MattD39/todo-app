@@ -151,6 +151,23 @@ html[data-row-hold] *:not(input, textarea, [contenteditable="true"]) {
   -webkit-touch-callout: none !important;
 }
 
+/* Grey placeholder rows while a screen loads (step 2d-2,
+   loading-placeholders.tsx): invisible for the first 0.3 s, then a quick
+   fade in. A screen that arrives sooner (most do, with the server kept
+   awake) never shows them, so they can't become a flash of their own.
+   Only opacity changes, no movement, so it's the same with "reduce motion". */
+.loading-fade {
+  animation: loading-fade-in 0.2s ease-out 0.3s both;
+}
+@keyframes loading-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* A list item picked up to drag (step 3b): it grows a little with a quick
    bounce, so it looks lifted. With "reduce motion" on, it just appears at
    its lifted size. */

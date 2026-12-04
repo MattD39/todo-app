@@ -15,6 +15,14 @@ import { ChatTabDot } from "./chat-tab-dot";
 import { EditButton, EditModeProvider } from "./edit-mode";
 import { SelectionBar } from "./selection-bar";
 import { ShowTaskFromLink } from "./show-task-from-link";
+import {
+  CalendarPlaceholder,
+  ListHeaderPlaceholder,
+  ListItemsPlaceholder,
+  ListsPlaceholder,
+  StatsPlaceholder,
+  TaskRowsPlaceholder,
+} from "./loading-placeholders";
 
 export { Status } from "./status";
 
@@ -229,11 +237,30 @@ export async function carriedCategories(searchParams: SearchParams): Promise<str
   return (Array.isArray(cat) ? cat : cat ? [cat] : []).slice(0, 20);
 }
 
-// Shown on its own while a screen loads, so the title and tab bar don't jump.
-export function ScreenLoading({ tab }: { tab: Tab }) {
+// Shown on its own while a screen loads, so the title and tab bar don't jump,
+// with grey placeholder rows in the shape of the screen that's coming (step
+// 2d-2, loading-placeholders.tsx). The rows and the counts-line bar fade in
+// only if loading takes longer than about 0.3 s. Chat keeps its plain
+// loading (its own screen shows straight away).
+// `list`: a list's own page. Its title stays blank instead of saying "Lists",
+// since the list's name isn't known yet.
+export function ScreenLoading({ tab, list = false }: { tab: Tab; list?: boolean }) {
+  const isChat = tab === "chat";
   return (
     <>
-      <ScreenHeader tab={tab} />
+      <ScreenHeader tab={tab} title={list ? " " : undefined} stats={isChat ? undefined : <StatsPlaceholder />}>
+        {list && <ListHeaderPlaceholder />}
+        {/* Room for the line with the Edit button (and chips), so the rows
+            don't jump down when it arrives. */}
+        {EDIT_TABS.includes(tab) && <div aria-hidden className="h-[1.9rem]" />}
+      </ScreenHeader>
+      {tab === "lists" ? (
+        list ? <ListItemsPlaceholder /> : <ListsPlaceholder />
+      ) : tab === "calendar" ? (
+        <CalendarPlaceholder />
+      ) : (
+        !isChat && <TaskRowsPlaceholder />
+      )}
       <TabBar current={tab} picked={[]} />
     </>
   );

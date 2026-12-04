@@ -1926,3 +1926,33 @@ Short entries, added as each new step is finished and committed.
     was right straight away every time. Most likely the warm-up (2d-1)
     fixed it: the fresh Lists screen now arrives fast, where a sleeping
     server used to take about 2 s. No code change, so nothing was built.
+
+- **Dec 4 — Grey placeholder rows while a screen loads (2d-2).** A loading
+  screen used to be just the title and the tab bar over an empty page, and
+  everything appeared at once when the data came in.
+  - **What's new:** while a screen loads, grey rows in its own shape show
+    where its content will go: Today, Upcoming and Done a section label and
+    task rows; Lists the New list bar and list rows; a single list the
+    "← Lists" line, the Add box and item rows; Calendar the month box and
+    two rows. A grey bar stands in for the counts line. A list's title
+    stays blank while it loads instead of saying "Lists" first. Chat keeps
+    its own loading. Drawn in the app's own colours, so they work in light
+    and dark mode (src/components/loading-placeholders.tsx).
+  - **Only on slow loads:** they stay invisible for the first 0.3 s, then
+    fade in (no shimmer). With the server kept awake (2d-1), most screens
+    arrive sooner, so normally nothing grey shows at all.
+  - **Checked on the computer** (production build, temporary test accounts
+    deleted afterwards): screenshots in light and dark on a slowed
+    connection matched each screen's real layout; two small jumps were
+    fixed (the Calendar's grey box was too tall, and Today needed room for
+    its Edit line). On Chrome's "Slow 4G" a switch takes about 0.6–0.85 s,
+    so the rows are fully visible for only a moment; on "3G" they show for
+    about 2 s. Tapping a screen before its outline has been loaded ahead
+    (about 2 s after its link appears, on 3G) keeps the old screen up until
+    it arrives: built into Next.js, and practically never seen on a normal
+    connection.
+  - **Tested:** my 3G test on the computer passed: grey rows in the right
+    shape on Lists, a list (blank title), Calendar and Today, then the real
+    screens without a big jump. The production build passes.
+  - **Part 2 (the Today flash) skipped:** no flash seen on the iPhone
+    against the live site (opening the app, Lists → Today, ticking).
