@@ -1911,3 +1911,18 @@ Short entries, added as each new step is finished and committed.
     update. Not caused by this step. Turned back on on the iPhone, and the
     test notification arrived. Automatic re-sign-up on opening the app is
     on the later list, to do before the beta goes live.
+
+- **Dec 4 — The Lists count after changes (2c): checked, no longer happens.**
+  After ticking, adding or deleting items in a list, going back to Lists
+  used to show the old "N left" first, then jump to the right number.
+  - **Checked first, before changing anything:** Claude drove a production
+    build in Chrome (temporary test accounts, deleted afterwards). The Lists
+    screen does keep a hidden copy with the old count, but going back with
+    "← Lists", the Lists tab or the back swipe (also on a slowed, phone-like
+    connection) always waited about 0.35–0.4 s and then showed the right
+    count. The old number never showed.
+  - **Tested on the iPhone (live site):** ticked an item, then went back
+    with "← Lists", the Lists tab and a swipe from the left edge. The count
+    was right straight away every time. Most likely the warm-up (2d-1)
+    fixed it: the fresh Lists screen now arrives fast, where a sleeping
+    server used to take about 2 s. No code change, so nothing was built.
