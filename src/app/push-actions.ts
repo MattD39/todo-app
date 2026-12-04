@@ -5,7 +5,16 @@ import { unstable_rethrow } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { ChoicesError, type NotificationChoices } from "@/lib/notification-choices";
 import { getChoices, saveChoices } from "@/lib/notification-settings";
-import { PushError, isDeviceSaved, removeDevice, saveDevice, sendTestTo } from "@/lib/push";
+import {
+  PushError,
+  checkDeviceHealth,
+  isDeviceSaved,
+  removeDevice,
+  repairDevice,
+  saveDevice,
+  sendTestTo,
+  type DeviceHealth,
+} from "@/lib/push";
 
 // What the Notifications part of Settings calls. Each returns an error message
 // that's safe to show, or null when it worked.
@@ -14,8 +23,18 @@ import { PushError, isDeviceSaved, removeDevice, saveDevice, sendTestTo } from "
 // behind Settings, so the task editor's "Reminder at 5:30 PM" hint follows
 // the new setup straight away.
 
-export async function turnOnDevice(device: unknown): Promise<{ error: string | null }> {
-  return attempt("turn on notifications", () => saveDevice(device), { refreshAfter: true });
+// Also returns the account's id when it worked, for the device's note
+// (src/components/push-note.ts).
+export async function turnOnDevice(device: unknown): Promise<{ error: string | null; account: string | null }> {
+  let account: string | null = null;
+  const { error } = await attempt(
+    "turn on notifications",
+    async () => {
+      account = await saveDevice(device);
+    },
+    { refreshAfter: true },
+  );
+  return { error, account: error ? null : account };
 }
 
 export async function turnOffDevice(endpoint: unknown): Promise<{ error: string | null }> {
@@ -26,13 +45,37 @@ export async function sendTestNotification(endpoint: unknown): Promise<{ error: 
   return attempt("send the test notification", () => sendTestTo(endpoint));
 }
 
-// null = couldn't check (e.g. offline), so the screen keeps what it knows.
-export async function checkDevice(endpoint: unknown): Promise<{ saved: boolean | null }> {
+// saved: null = couldn't check (e.g. offline), so the screen keeps what it
+// knows. account: whose device it is, when saved (for the device's note).
+export async function checkDevice(endpoint: unknown): Promise<{ saved: boolean | null; account: string | null }> {
   try {
-    return { saved: await isDeviceSaved(endpoint) };
+    return await isDeviceSaved(endpoint);
   } catch (error) {
     unstable_rethrow(error);
-    return { saved: null };
+    return { saved: null, account: null };
+  }
+}
+
+// Automatic re-sign-up (src/lib/push.ts explains the rules). Both run in the
+// background, so they never show an error: a failure answers "stop" / false
+// and the device simply tries again the next time the app opens. They don't
+// refresh the screen either, so nothing on it moves.
+export async function checkMyDevice(note: unknown, endpoint: unknown): Promise<DeviceHealth> {
+  try {
+    return await checkDeviceHealth(note, endpoint);
+  } catch (error) {
+    unstable_rethrow(error);
+    return "stop";
+  }
+}
+
+export async function signUpDeviceAgain(note: unknown, device: unknown, oldEndpoint: unknown): Promise<boolean> {
+  try {
+    return await repairDevice(note, device, oldEndpoint);
+  } catch (error) {
+    unstable_rethrow(error);
+    if (!(error instanceof PushError)) console.error("Automatic re-sign-up failed:", (error as Error).message);
+    return false;
   }
 }
 

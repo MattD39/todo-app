@@ -2055,3 +2055,38 @@ Short entries, added as each new step is finished and committed.
   the home-network address now goes through, and other addresses are still
   refused.
   - **Tested:** on the iPhone the gear opens Settings again.
+
+- **Dec 4 — Notifications sign up again by themselves (sub-steps 1–3).** A
+  device can quietly lose its notification sign-up (iPhones sometimes drop
+  it; "Sign out of all devices" removes them all), and then reminders and
+  the summary just stop. Now each time the app opens or comes back to the
+  front, it checks this device's sign-up and quietly fixes it. Nothing pops
+  up.
+  - **Never against your wishes:** it only acts when notifications are
+    allowed for the app (it never asks), and when the device's own note
+    says this account wants them here (src/components/push-note.ts). Turn
+    on writes the note; Turn off, Sign out and Sign out of all devices (on
+    that device) delete it. Someone else signing in on the device doesn't
+    match the note, so nothing happens.
+  - **Lost phones:** after "Sign out of all devices", a lost phone's sign-in
+    still works for up to an hour. The server asks Supabase whether the
+    sign-in is still live and refuses if not, so it can't sign itself up
+    again (checkDeviceHealth / repairDevice in src/lib/push.ts).
+  - **How it fixes it** (src/components/keep-notifications-working.tsx): if
+    the browser still has its sign-up but the server lost it, it saves it
+    again as it is; if the browser has none, or the same one is lost twice
+    (dead), it makes a brand-new one. The old row is removed in the same
+    go, so one device never gets two of each notification.
+  - **How often:** the server is asked when the app opens, then at most
+    every 15 minutes while it's open. One check at a time. No database
+    change. Dead sign-ups were already removed when sending fails (9d).
+  - **Checked** (dev server; temporary accounts deleted afterwards): the
+    server's 13 cases (no note, another account's note, signed out, after
+    "Sign out of all devices", repair, swap old for new, twice in a row)
+    all gave the right answer and never left two rows. Type check, lint and
+    production build pass.
+  - **Tested:** my computer tests passed: after dropping the sign-up and
+    reloading, Settings said "On for this device" again and the test
+    notification arrived once (one row left in the database); after Turn
+    off and a reload it stayed off. iPhone test still to come (needs the
+    live site): whether iOS allows a new sign-up without a tap.

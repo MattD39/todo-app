@@ -1,8 +1,9 @@
 import "server-only";
 import webpush, { WebPushError } from "web-push";
-import { getCurrentUser } from "./auth";
+import { getCurrentUser, getSignedInUser } from "./auth";
 import { runAsUser } from "./db";
 import { PushError, cleanDevice, isPushAddress } from "./push-address";
+import { createSupabaseServerClient } from "./supabase/server";
 
 export { PushError };
 
@@ -25,12 +26,27 @@ export { PushError };
 const MAX_DEVICES = 10;
 
 // Saves this device for the signed-in user. Turning on again on the same
-// device replaces its old row.
-export async function saveDevice(input: unknown): Promise<void> {
+// device replaces its old row. Returns the account's id, for the device's
+// note (src/components/push-note.ts).
+export async function saveDevice(input: unknown): Promise<string> {
   const device = cleanDevice(input);
   const user = await getCurrentUser();
-  await runAsUser(user.id, async (tx) => {
-    await tx.pushDevice.deleteMany({ where: { userId: user.id, endpoint: device.endpoint } });
+  await storeDevice(user.id, device);
+  return user.id;
+}
+
+// Writes one device's row, in one go: removes any old row for the same
+// address (and for `replaces`, this device's previous address, if given),
+// drops the oldest past MAX_DEVICES, then adds the new row.
+async function storeDevice(
+  userId: string,
+  device: ReturnType<typeof cleanDevice>,
+  replaces: string | null = null,
+): Promise<void> {
+  await runAsUser(userId, async (tx) => {
+    const user = { id: userId };
+    const old = replaces && replaces !== device.endpoint ? [device.endpoint, replaces] : [device.endpoint];
+    await tx.pushDevice.deleteMany({ where: { userId: user.id, endpoint: { in: old } } });
     const existing = await tx.pushDevice.findMany({
       where: { userId: user.id },
       select: { id: true },
@@ -47,14 +63,62 @@ export async function saveDevice(input: unknown): Promise<void> {
   });
 }
 
-// Is this device (by its address) turned on for the signed-in user?
-export async function isDeviceSaved(endpoint: unknown): Promise<boolean> {
-  if (!isPushAddress(endpoint)) return false;
+// ── Automatic re-sign-up (sub-step 2) ──────────────────────────────────────
+// When the app opens, a device whose note (src/components/push-note.ts) says
+// "this account wants notifications here" asks whether its sign-up is still
+// saved, and if not, sends a new one. Both questions answer "stop" unless:
+//   - someone is signed in (a background check must never send anyone to
+//     the sign-in page, so this doesn't redirect);
+//   - the note is for that same account (another person signed in on this
+//     device never gets the previous person's notifications);
+//   - Supabase confirms this sign-in hasn't been ended. After "Sign out of
+//     all devices" a lost phone's sign-in keeps working for up to an hour;
+//     this check refuses it at once, so it can't sign itself up again.
+
+// "fine" = saved, nothing to do; "repair" = not saved, send a new sign-up;
+// "stop" = leave this device alone.
+export type DeviceHealth = "fine" | "repair" | "stop";
+
+export async function checkDeviceHealth(note: unknown, endpoint: unknown): Promise<DeviceHealth> {
+  const userId = await liveAccountMatching(note);
+  if (!userId) return "stop";
+  if (!isPushAddress(endpoint)) return "repair";
+  const row = await runAsUser(userId, (tx) =>
+    tx.pushDevice.findFirst({ where: { userId, endpoint }, select: { id: true } }),
+  );
+  return row ? "fine" : "repair";
+}
+
+// Saves the device's new sign-up and forgets its old address (if any) in one
+// go, so the device never has two rows (= two of each notification).
+// Returns false when it's a "stop" (nothing saved).
+export async function repairDevice(note: unknown, input: unknown, oldEndpoint: unknown): Promise<boolean> {
+  const device = cleanDevice(input);
+  const userId = await liveAccountMatching(note);
+  if (!userId) return false;
+  await storeDevice(userId, device, isPushAddress(oldEndpoint) ? oldEndpoint : null);
+  return true;
+}
+
+// The signed-in account's id, when the note is for it and Supabase confirms
+// the sign-in is still live; otherwise null.
+async function liveAccountMatching(note: unknown): Promise<string | null> {
+  const user = await getSignedInUser();
+  if (!user || typeof note !== "string" || note !== user.id) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getUser(); // asks Supabase, not just the cookie
+  return !error && data.user?.id === user.id ? user.id : null;
+}
+
+// Is this device (by its address) turned on for the signed-in user? When it
+// is, also says which account (for the device's note).
+export async function isDeviceSaved(endpoint: unknown): Promise<{ saved: boolean; account: string | null }> {
+  if (!isPushAddress(endpoint)) return { saved: false, account: null };
   const user = await getCurrentUser();
   const row = await runAsUser(user.id, (tx) =>
     tx.pushDevice.findFirst({ where: { userId: user.id, endpoint }, select: { id: true } }),
   );
-  return row !== null;
+  return row ? { saved: true, account: user.id } : { saved: false, account: null };
 }
 
 // Turn off: forgets this one device.

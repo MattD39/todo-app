@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
 import { NotificationChoicesPanel } from "./notification-choices-panel";
+import { base64UrlToBytes, forgetWanted, readNote, rememberWanted } from "./push-note";
 import type { SettingsLoad } from "@/app/settings-actions";
 
 // Settings → Notifications: turn notifications on or off for THIS device, and
@@ -73,12 +74,13 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
           userVisibleOnly: true, // every push shows a notification (required by browsers)
           applicationServerKey: base64UrlToBytes(key),
         });
-        const { error } = await turnOnDevice(subscription.toJSON());
+        const { error, account } = await turnOnDevice(subscription.toJSON());
         if (error) {
           await subscription.unsubscribe().catch(() => {});
           setNote({ text: error, isError: true });
           return;
         }
+        if (account) rememberWanted(account, subscription.endpoint);
         setState("on");
         setNote({ text: "Notifications are on for this device.", isError: false });
       } catch (error) {
@@ -100,6 +102,7 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
         }
         await subscription.unsubscribe().catch(() => {});
       }
+      forgetWanted(); // turned off on purpose: never sign up again by itself
       setState("off");
       setNote({ text: "Notifications are off for this device.", isError: false });
     });
@@ -225,7 +228,13 @@ async function findState(
     if (Notification.permission !== "granted" || !subscription) return { state: "off", apple, worker };
     // The browser still has an address; check the server still has it too
     // (e.g. "Sign out of all devices" removes them all).
-    const saved = (await load).device?.saved ?? null;
+    const device = (await load).device;
+    const saved = device?.saved ?? null;
+    // On, and no note yet (turned on before notes existed), or the note has
+    // an older address for this account: write it now.
+    const note = readNote();
+    if (saved && device?.account && (note === null || (note.account === device.account && note.endpoint !== subscription.endpoint)))
+      rememberWanted(device.account, subscription.endpoint);
     return { state: saved === false ? "off" : "on", apple, worker };
   } catch (error) {
     console.error("Couldn't check notifications:", error);
@@ -242,9 +251,11 @@ function isAppleTouchDevice(): boolean {
 }
 
 // Used when signing out: this device stops getting the account's
-// notifications, so the next person to use it doesn't see them. Gives up
-// after 3 seconds so signing out is never stuck on it.
+// notifications, so the next person to use it doesn't see them, and its note
+// is deleted so it never signs up again by itself. Gives up after 3 seconds
+// so signing out is never stuck on it.
 export async function turnOffNotificationsHere(): Promise<void> {
+  forgetWanted();
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
   const work = (async () => {
     const worker = await navigator.serviceWorker.getRegistration("/");
@@ -254,13 +265,4 @@ export async function turnOffNotificationsHere(): Promise<void> {
     await subscription.unsubscribe().catch(() => {});
   })();
   await Promise.race([work.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
-}
-
-// The app's public key comes as base64url text; the browser wants raw bytes.
-function base64UrlToBytes(text: string): Uint8Array<ArrayBuffer> {
-  const base64 = (text + "=".repeat((4 - (text.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(base64);
-  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes;
 }

@@ -6,6 +6,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerSetup } from "./service-worker-setup";
+import { KeepNotificationsWorking } from "@/components/keep-notifications-working";
 
 // Same three fonts as the old app, loaded by Next.js so they're self-hosted.
 const display = Bricolage_Grotesque({
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {children}
         <ServiceWorkerSetup />
+        <KeepNotificationsWorking />
       </body>
     </html>
   );
