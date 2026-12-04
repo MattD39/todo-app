@@ -182,6 +182,8 @@ The database checks use made-up test users and clean up after themselves.
 
 **The notification timer:** a Supabase Cron job runs the check every 5 minutes. Pause it with `npm run cron -- --pause`, start it again with `npm run cron -- --resume`, or run `npm run cron` to see whether it's on.
 
+**If a tester forgets their password:** `npm run reset-password -- their@email.com` shows the account, asks you to type `yes`, sets a new random password (four short words and a number), signs the account out of all its devices, and shows the password once so you can send it to them privately. It changes the live account and nothing but the password and sign-ins.
+
 **Run the notification check by hand:** `npm run push:run` (add `-- --dry` to only show what would be sent, or `-- --at 9:00` to pretend it's another time on your computer).
 
 **Testing tip (notifications on Windows):** if the test notification never appears, check Windows Settings → System → Notifications: notifications must be on for your browser, and Do not disturb off.

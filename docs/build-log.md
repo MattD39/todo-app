@@ -1979,3 +1979,26 @@ Short entries, added as each new step is finished and committed.
     tasks, deleted afterwards): every new text shows as above. The type
     check and lint pass; the production build was skipped because the dev
     server was running (Vercel builds it on push).
+
+- **Dec 4 — Forgot password, option (a): a reset command for the owner.**
+  There's no "Forgot password" email yet (that needs an email service, on
+  the later list), so for the beta I reset it myself.
+  - **How:** `npm run reset-password -- their@email.com`. It finds the
+    account (capitals don't matter; a wrong or unknown email is refused
+    with nothing changed), shows its email and dates, says it changes the
+    LIVE site, and waits for "yes" (anything else cancels). Then it sets a
+    new random password, four short words and a number (easy to read out,
+    about 37 bits; Supabase limits sign-in attempts), signs the account out
+    of all its devices the same way Settings → "Sign out of all devices"
+    does (so a lost phone is covered too), and shows the password once.
+    Nothing is saved or logged; tasks and lists are never touched.
+  - **Checked** on a temporary account signed in on a pretend phone
+    (deleted afterwards): "no" changed nothing; "yes" set a 28-character
+    password that signs in while the old one doesn't, and the phone's
+    sign-in could no longer be renewed. A device already open notices
+    within an hour at most (when its current sign-in pass runs out).
+  - **Known gap:** I'll know the tester's new password, because there's no
+    "Change password" in Settings yet. On the later list, before the beta.
+  - README: a short "If a tester forgets their password" note.
+  - **Tested:** my computer test passed (an unknown email is refused:
+    "There's no account with that email… Nothing was changed.").
