@@ -1891,3 +1891,23 @@ Short entries, added as each new step is finished and committed.
     same secret key as push-check (from Supabase Vault). Its first run
     (19:08) got "ok" back from the live site; push-check is still let in
     (it answers 200). To pause or remove it, see the migration file.
+  - **Timed again with the warm-up on** (live site, temporary test
+    accounts, deleted afterwards and checked gone; sign-ups stayed
+    closed). First run, Today only: after 7 minutes of quiet 0.50 s (was
+    1.85 s), after 15 minutes 1.10 s (was 2.0 s). A new version went live
+    in the middle of that run (the 3abc817 push), and nobody had opened
+    Today on it yet: each screen's code loads the first time it's opened on
+    a fresh copy of the site, which costs about 1 s once. A clean re-run
+    with no deploy, after opening Today once: **0.49 s after 7 minutes and
+    0.57 s after 15 minutes**. So the slow first open is gone, except the
+    very first open of a screen after a deploy (about 1 s). Every warm-up
+    run succeeded and answered "ok".
+  - **Tested:** a signed-out visit to the live Today goes to Sign in;
+    /warm-up in a browser shows "Not found". The Usage page's daily chart
+    gets checked on Dec 5 for a jump of about 48 GB-hrs (a To-Do reminder
+    is set for 10:00).
+  - **Found along the way:** no device was signed up for notifications
+    any more; the last one was sent Nov 29, most likely dropped by an iOS
+    update. Not caused by this step. Turned back on on the iPhone, and the
+    test notification arrived. Automatic re-sign-up on opening the app is
+    on the later list, to do before the beta goes live.
