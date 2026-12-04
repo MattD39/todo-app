@@ -2127,4 +2127,9 @@ Short entries, added as each new step is finished and committed.
     arrived; after Turn off it showed "Off on this device" straight away;
     offline it showed "Off on this device" within about 10 seconds instead
     of staying on "Checking…". Type check, lint and production build pass.
-    iPhone test still to come.
+  - **iPhone test passed** (live site, after the new version was Ready):
+    Claude deleted the iPhone's row in the database; I fully closed and
+    reopened the app and opened Settings straight away. It never showed
+    "Off" and ended on "On for this device" without a tap, and the test
+    notification arrived once. The same sign-up came back (same
+    fingerprint), one row per device.
