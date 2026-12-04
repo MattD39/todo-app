@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { checkCronSecret } from "@/lib/cron-secret";
 import { SIGNED_OUT_MESSAGE, type ProblemCode } from "@/lib/problems";
 import { safeNext } from "@/lib/safe-next";
 import { supabaseConfig } from "@/lib/supabase/config";
@@ -22,6 +23,12 @@ const PUBLIC_PATHS = ["/login", "/signup", "/api/mcp", "/.well-known", "/api/pus
 //    The real protection is getCurrentUser() in src/lib/auth.ts, which every
 //    page and database query goes through.
 export async function proxy(request: NextRequest) {
+  // The warm-up page streams, so a refusal from the page itself can't change
+  // the "200 OK" already sent. Refuse here first, as a true "not found" (404).
+  // The page checks the key again (src/app/warm-up/page.tsx).
+  if (request.nextUrl.pathname === "/warm-up" && checkCronSecret(request.headers.get("authorization")) !== "ok")
+    return new NextResponse("Not found", { status: 404 });
+
   let response = NextResponse.next({ request });
   const { url, key } = supabaseConfig();
 

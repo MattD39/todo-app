@@ -1879,3 +1879,10 @@ Short entries, added as each new step is finished and committed.
     refuses a wrong key and lets the right one in (a dry run); a signed-out
     visit to Today still goes to Sign in. The production build passes. The
     4-minute timer itself is a database change that comes next.
+  - **True "not found" (same day):** the page streams, so its own refusal
+    still went out marked "200 OK" (with "not found" showing). The proxy now
+    refuses /warm-up without the right key first, as a real 404; the page
+    still checks the key too. Re-checked on the computer (production build
+    run locally): no key and a wrong key → 404 "Not found"; the right key →
+    "ok"; /api/push/run still refuses a wrong key; a signed-out visit to
+    Today still goes to Sign in. The production build passes.
