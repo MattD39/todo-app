@@ -1823,3 +1823,32 @@ Short entries, added as each new step is finished and committed.
     box, it's taken out, so the keyboard closes. Opening is unchanged. On the
     computer this also means Enter opens Add task again straight after
     closing the form.
+  - **Tested:** the computer test passed (New task → Close → Enter opens
+    New task again). **iPhone tests passed** (after pushing 7f5bf3d):
+    Close and a tap outside both close the keyboard with the form.
+
+- **Dec 4 — A friendlier sign-in page (3c).** The sign-in and Create account
+  pages now start with a logo: a tick in a rounded green square, a big
+  "To-Do" and "Your tasks and lists, in one place.", then the page's own
+  line and its form, all in one centred column. Same design on the iPhone
+  and on a computer (where it's a little bigger, like the rest of the app
+  since 3b). The name stays "To-Do".
+  - **How we got there:** first a picture of the Today screen beside the
+    form on computers (built in code from made-up tasks, so no real tasks
+    could show). Then the owner swapped the picture for a placeholder logo
+    beside the form. That left too much empty space between the two halves,
+    and the form's line looked stranded, so both became one centred column
+    on every screen. Everything that existed only for the side-by-side
+    version was removed.
+  - **The logo is a placeholder:** it's drawn in code (no image file) and
+    lives in its own file, src/components/brand-logo.tsx, with the name and
+    the tagline. A real logo and name later go there and nowhere else. It
+    uses the Add task button's colours, so it works in light and dark mode
+    (in dark mode the green is lighter and the tick dark, like Add task's
+    text).
+  - **Both pages share one frame** (src/components/auth-page.tsx), so they
+    can't drift apart. The forms themselves didn't change.
+  - **Tested:** computer checks passed (layout, light and dark, Create
+    account, signing in) and iPhone checks passed (layout, the box being
+    typed in stays above the keyboard, Create account). The production
+    build passes.
