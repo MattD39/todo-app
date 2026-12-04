@@ -34,6 +34,7 @@ const STARTERS = [
   "What's due this week?",
   "Is anything overdue?",
   "What did I finish this week?",
+  "What's on my lists?",
 ];
 
 export function Chat() {
@@ -180,10 +181,11 @@ export function Chat() {
         {messages.length === 0 ? (
           <div className="mt-4 flex flex-col gap-3">
             <p className="text-muted">
-              Ask Claude about your tasks: what&apos;s due, what to do first, or
-              how your week went. Claude can also add tasks, change them or tick
-              them off for you. Tap the camera to send a photo of your work
-              schedule, and Claude will add your shifts.
+              Ask Claude about your tasks and lists: what&apos;s due, what to do
+              first, or how your week went. Claude can also add tasks, change
+              them or tick them off, and add or tick off items on your lists. Tap
+              the camera to send a photo of your work schedule, and Claude will
+              add your shifts.
             </p>
             <div className="flex flex-wrap gap-2">
               {STARTERS.map((starter) => (
@@ -399,7 +401,7 @@ export function Chat() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={MAX_MESSAGE}
-            placeholder={attached ? "Add a note (optional)…" : "Ask about your tasks…"}
+            placeholder={attached ? "Add a note (optional)…" : "Ask about tasks, lists…"}
             autoComplete="off"
             enterKeyHint="send"
             className={input}

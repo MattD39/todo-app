@@ -124,6 +124,13 @@ export function relDay(day: string, today: string): string {
   return formatDay(day, { withYear: day.slice(0, 4) !== today.slice(0, 4) });
 }
 
+// The same, for the middle of a sentence: "Nothing on today.", "Done early
+// on yesterday". Dates stay as they are ("Nothing on Sat, Dec 12.").
+export function relDayInSentence(day: string, today: string): string {
+  const name = relDay(day, today);
+  return name === "Today" || name === "Tomorrow" || name === "Yesterday" ? name.toLowerCase() : name;
+}
+
 // e.g. "Sun, Nov 15". Formatted in UTC because a day string has no time zone
 // of its own — this stops it from slipping to the day before.
 export function formatDay(day: string, { withYear = false } = {}): string {

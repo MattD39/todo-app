@@ -1956,3 +1956,26 @@ Short entries, added as each new step is finished and committed.
     screens without a big jump. The production build passes.
   - **Part 2 (the Today flash) skipped:** no flash seen on the iPhone
     against the live site (opening the app, Lists → Today, ticking).
+
+- **Dec 4 — Small wording fixes.**
+  - **Today, with no tasks at all:** "No tasks yet. Tap Add task to add
+    your first one." (was "Your list is empty…", which also clashed with
+    Lists). The "Nothing due today…" message for a day with nothing due is
+    unchanged.
+  - **Lowercase mid-sentence:** the Calendar now says "Nothing on today."
+    (and tomorrow / yesterday; other days still show the date, e.g.
+    "Nothing on Sat, Dec 12."), and its "Moved on" notes say "Done early on
+    today". Headings and short labels ("Next: Tomorrow") keep the capital.
+    One new helper does it: relDayInSentence in src/lib/dates.ts.
+  - **Chat mentions lists:** the welcome now says Claude can "add or tick
+    off items on your lists" (only what Chat can really do: it can't untick
+    or delete), a fifth starter button asks "What's on my lists?", and the
+    typing box says "Ask about tasks, lists…". "Ask about your tasks or
+    lists…" was cut off on the iPhone, so Claude measured shorter texts in
+    the box's own font: this one fits on 375 px and 390 px wide iPhones.
+    The five buttons take four rows (five on a 375 px phone), with plenty
+    of room left on the screen.
+  - **Checked on the computer** (dev server, temporary account with no
+    tasks, deleted afterwards): every new text shows as above. The type
+    check and lint pass; the production build was skipped because the dev
+    server was running (Vercel builds it on push).

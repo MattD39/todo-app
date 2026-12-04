@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { formatMonth, monthGrid, relDay, type Now } from "@/lib/dates";
+import { formatMonth, monthGrid, relDay, relDayInSentence, type Now } from "@/lib/dates";
 import type { HistoryDTO, TaskDTO, TickDTO } from "@/lib/tasks";
 import { dayHistory, setCategoryParams, sortTasks, type DayMark } from "@/lib/views";
 import { TaskGroup } from "./task-list";
@@ -155,7 +155,7 @@ export function MonthCalendar({
       />
       {isEmpty && (
         <Status>
-          Nothing on {relDay(selected, today)}. Tap <b>Add task</b> to add one for this day.
+          Nothing on {relDayInSentence(selected, today)}. Tap <b>Add task</b> to add one for this day.
         </Status>
       )}
     </>
@@ -177,7 +177,7 @@ function MovedOn({ ticks, today }: { ticks: TickDTO[]; today: string }) {
           <span className="min-w-0 [overflow-wrap:anywhere]">
             <b className="font-bold">{t.title}</b>
             {" · "}
-            Done {t.completedOn < (t.previousDueDate ?? "") ? "early" : "late"} on {relDay(t.completedOn, today)}
+            Done {t.completedOn < (t.previousDueDate ?? "") ? "early" : "late"} on {relDayInSentence(t.completedOn, today)}
             {t.dueDate && (
               <>
                 {" · "}

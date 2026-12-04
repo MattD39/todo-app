@@ -30,7 +30,7 @@ async function Today({ searchParams }: { searchParams: SearchParams }) {
     <Screen tab="today" data={data}>
       {data.open.length === 0 && recentlyDone.length === 0 ? (
         <Status>
-          Your list is empty. Tap <b>Add task</b> to add your first one.
+          No tasks yet. Tap <b>Add task</b> to add your first one.
         </Status>
       ) : (
         nothingDue && (
