@@ -70,7 +70,7 @@ self.addEventListener("push", (event) => {
   const title = typeof message.title === "string" && message.title ? message.title : "To-Do";
   const body = typeof message.body === "string" ? message.body : "";
   const url = typeof message.url === "string" && message.url.startsWith("/") ? message.url : "/";
-  event.waitUntil(self.registration.showNotification(title, { body, data: { url }, icon: "/icon" }));
+  event.waitUntil(self.registration.showNotification(title, { body, data: { url }, icon: "/app-icon.png" }));
 });
 
 // Tapping a notification: go to the app (an open window if there is one,

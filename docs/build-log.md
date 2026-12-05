@@ -2168,3 +2168,24 @@ Short entries, added as each new step is finished and committed.
     "Turning off…", ended grey and the link went away; switching on dimmed
     with "Turning on…", ended green and the link came back, with no "Allow
     notifications?" question.
+
+- **Dec 5 — The app becomes Donely: new logo (step a).** The app is being
+  renamed from To-Do to **Donely** ("From to-do to done"), with a real logo
+  in place of the placeholder tick: a white chat bubble on the app's green,
+  with a mini list inside (one ticked row, two still to do). Claude drew it
+  in code, so there's no image file to keep in sync. The web address, the
+  GitHub repository and the database stay the same.
+  - **One drawing everywhere** (src/components/app-icon-art.tsx): the
+    sign-in and Create account pages (with the new name and tagline), the
+    iPhone home-screen icon, the app manifest and the picture on computer
+    notifications. Same colours in light and dark mode, so the sign-in
+    logo always looks like the home-screen icon.
+  - **A simpler version for the browser tab:** at tab size the list's rows
+    blur together, so the tab shows the same bubble with one bold tick.
+    The full logo got its own 512 px picture at /app-icon.png for the
+    manifest and notifications, which used to share the tab icon.
+  - **Tested:** my computer tests passed: the sign-in and Create account
+    pages show the new logo, "Donely" and "From to-do to done"; the tab
+    shows the small icon; the logo stays green with a white bubble in dark
+    mode; and the test notification showed the new full logo. Type check
+    and lint pass. The name everywhere else comes in step b.
