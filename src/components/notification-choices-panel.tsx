@@ -11,8 +11,14 @@ import type { SettingsLoad } from "@/app/settings-actions";
 // reminders (each on or off), how long before a task, task names on the lock
 // screen, and quiet hours. They belong to your account, so they apply on
 // every device where notifications are on. Each change saves straight away.
+//
+// The choices live in the Settings sheet (useNotificationChoices), not in
+// the Notifications screen, so leaving that screen and coming back shows what
+// you last saved, not what Settings loaded when it opened.
 
-export function NotificationChoicesPanel({ load }: { load: Promise<SettingsLoad> }) {
+export type NotificationChoicesState = ReturnType<typeof useNotificationChoices>;
+
+export function useNotificationChoices(load: Promise<SettingsLoad>) {
   const [choices, setChoices] = useState<NotificationChoices | null>(null); // null = loading
   const [timeZone, setTimeZone] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,13 +66,16 @@ export function NotificationChoicesPanel({ load }: { load: Promise<SettingsLoad>
     showNote("Saved.", false);
   }
 
-  if (loadError) return <p className="mt-3 text-[0.9rem] text-high">{loadError}</p>;
-  if (!choices) return <p className="mt-3 text-[0.9rem] text-muted">Loading your choices…</p>;
+  return { choices, timeZone, loadError, note, change };
+}
+
+export function NotificationChoicesPanel({ prefs }: { prefs: NotificationChoicesState }) {
+  const { choices, timeZone, loadError, note, change } = prefs;
+  if (loadError) return <p className="mt-1.5 text-[0.9rem] text-high">{loadError}</p>;
+  if (!choices) return <p className="mt-1.5 text-[0.9rem] text-muted">Loading your choices…</p>;
 
   return (
-    <div className="mt-4 border-t border-line pt-3">
-      <p className="text-[0.85rem] text-muted">These choices apply on all your devices with notifications on.</p>
-
+    <div>
       <Switch
         label="Daily summary"
         checked={choices.morningSummary}

@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type RefObject } from "react";
 import { checkDevice, sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
 import { checkThisDeviceNow } from "./keep-notifications-working";
-import { NotificationChoicesPanel, Switch } from "./notification-choices-panel";
+import { NotificationChoicesPanel, Switch, type NotificationChoicesState } from "./notification-choices-panel";
 import { base64UrlToBytes, forgetWanted, readNote, rememberWanted } from "./push-note";
 import type { SettingsLoad } from "@/app/settings-actions";
 
-// Settings → Notifications: one switch, "Notifications on this device", turns
-// them on or off for THIS device, and a small link sends a test one. Each device (your iPhone, your computer) is turned on
-// separately. Below that, your choices (NotificationChoicesPanel), which
-// belong to your account and apply on every device.
+// Settings → Notifications. Settings shows one row with what this device is
+// doing ("On", "Off"…); tapping it opens this screen inside the same sheet,
+// like Categories. The screen has two cards:
+//   - THIS DEVICE: one switch, "Notifications on this device", turns them on
+//     or off for this device only (your iPhone and your computer are turned
+//     on separately), and a small link sends a test one;
+//   - ON ALL YOUR DEVICES: your choices (NotificationChoicesPanel), which
+//     belong to your account.
 //
 // iPhone rules this follows:
 //   - notifications only work in the app added to the Home Screen, not in a
@@ -30,7 +34,22 @@ type State =
 
 type Note = { text: string; isError: boolean };
 
-export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) {
+// The short hint on the Settings row.
+const ROW_HINT: Record<State, string> = {
+  checking: "…",
+  "add-to-home-screen": "Home Screen only",
+  unsupported: "Not available",
+  blocked: "Blocked",
+  off: "Off",
+  on: "On",
+};
+
+export type ThisDevice = ReturnType<typeof useThisDevice>;
+
+// This device's state and what the switch and test link do. Lives in the
+// Settings sheet, so the check starts when Settings opens (its row shows the
+// answer) and stays while you move between Settings and Notifications.
+export function useThisDevice(load: Promise<SettingsLoad>) {
   const [state, setState] = useState<State>("checking");
   const [note, setNote] = useState<Note | null>(null);
   const [busy, startBusy] = useTransition();
@@ -142,85 +161,180 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
     });
   }
 
+  return { state, note, busy, heading, iPhone, turnOn, turnOff, sendTest, clearNote: () => setNote(null) };
+}
+
+// The row in Settings. `focusOnMount`: coming back from Notifications, so the
+// keyboard focus lands back on this row instead of being lost.
+export function NotificationsRow({
+  device,
+  onOpen,
+  focusOnMount,
+}: {
+  device: ThisDevice;
+  onOpen: () => void;
+  focusOnMount: boolean;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusOnMount) ref.current?.focus();
+  }, [focusOnMount]);
+
+  const hint = ROW_HINT[device.state];
   return (
-    <section aria-labelledby="notifications-heading" className="rounded-[14px] border border-line bg-surface p-4">
-      <h3
-        id="notifications-heading"
-        className="font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase"
-      >
-        Notifications
-      </h3>
-
-      {state === "checking" && <p className="mt-1.5 text-[0.95rem] text-muted">Checking this device…</p>}
-
-      {state === "add-to-home-screen" && (
-        <p className="mt-1.5 text-[0.95rem]">
-          On iPhone, notifications only work in the app on your Home Screen. In Safari, tap Share, then{" "}
-          <b>Add to Home Screen</b>, and open the app from there.
-        </p>
-      )}
-
-      {state === "unsupported" && (
-        <p className="mt-1.5 text-[0.95rem]">This browser can&apos;t show notifications.</p>
-      )}
-
-      {state === "blocked" && (
-        <p className="mt-1.5 text-[0.95rem]">
-          Notifications are blocked for this app.{" "}
-          {iPhone ? (
-            <>
-              To allow them, open the iPhone&apos;s <b>Settings</b> app, tap <b>Notifications</b>, then <b>Donely</b>,
-              and switch on <b>Allow Notifications</b>.
-            </>
-          ) : (
-            <>
-              To allow them, click the icon at the left of the web address, set <b>Notifications</b> to <b>Allow</b>,
-              then reload the page.
-            </>
-          )}
-        </p>
-      )}
-
-      {(state === "on" || state === "off") && (
-        <>
-          {/* Same switch as Daily summary: the app's green when on. Flipping it
-              on asks iPhone's "Allow notifications?" inside the tap. */}
-          <Switch
-            label="Notifications on this device"
-            checked={heading ? heading === "on" : state === "on"}
-            onChange={(on) => (on ? turnOn() : turnOff())}
-            busy={busy}
-          >
-            {heading === "on"
-              ? "Turning on…"
-              : heading === "off"
-                ? "Turning off…"
-                : state === "on"
-                  ? "Reminders and your daily summary come to this device."
-                  : "Turn on to get reminders and your daily summary here."}
-          </Switch>
-          {state === "on" && !heading && (
-            <button
-              type="button"
-              onClick={sendTest}
-              disabled={busy}
-              className="mt-2.5 text-[0.9rem] font-bold text-accent underline underline-offset-[3px] disabled:opacity-50"
-            >
-              Send test notification
-            </button>
-          )}
-        </>
-      )}
-
-      {/* aria-live: screen readers announce the message when it appears. */}
-      <div role="status" aria-live="polite">
-        {note && <p className={`mt-2 text-[0.9rem] ${note.isError ? "text-high" : "text-muted"}`}>{note.text}</p>}
-      </div>
-
-      {state !== "checking" && <NotificationChoicesPanel load={load} />}
-    </section>
+    <button
+      ref={ref}
+      type="button"
+      onClick={onOpen}
+      className="mt-3.5 flex w-full items-center gap-2 rounded-[14px] border border-line bg-surface p-4 text-left first:mt-0"
+    >
+      <span className="flex-1 font-bold">Notifications</span>
+      <span className="text-muted" aria-label={device.state === "checking" ? "checking" : hint}>
+        {hint}
+      </span>
+      <span aria-hidden className="text-[1.2rem] leading-none text-muted">
+        ›
+      </span>
+    </button>
   );
 }
+
+const cardHeading = "font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase";
+
+// The full screen: a header with the way back (it stays put), then
+// (scrolling) the two cards.
+export function NotificationsScreen({
+  device,
+  prefs,
+  onBack,
+  onClose,
+  scrollRef,
+}: {
+  device: ThisDevice;
+  prefs: NotificationChoicesState;
+  onBack: () => void;
+  onClose: () => void; // shuts the whole Settings sheet, back to the tab you came from
+  scrollRef: RefObject<HTMLDivElement | null>; // what scrolls (for swipe down to close)
+}) {
+  const backRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    backRef.current?.focus({ preventScroll: true });
+  }, []);
+  const { state, note, busy, heading, iPhone, turnOn, turnOff, sendTest } = device;
+
+  return (
+    <>
+      {/* The header is the handle: swiping down from it closes the sheet. */}
+      <div data-sheet-handle className="flex-none px-[max(1rem,env(safe-area-inset-left,0px))] pt-2.5 pb-2">
+        <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-line" aria-hidden />
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <button
+            ref={backRef}
+            type="button"
+            onClick={onBack}
+            className="justify-self-start py-1.5 pr-3 font-bold text-accent"
+          >
+            ‹ Settings
+          </button>
+          <h2 id="settings-title" className="font-display text-[1.2rem] font-bold">
+            Notifications
+          </h2>
+          <button type="button" onClick={onClose} className="justify-self-end p-1.5 text-muted">
+            Close
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[max(1rem,env(safe-area-inset-left,0px))] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+      >
+        <section aria-labelledby="this-device-heading" className="rounded-[14px] border border-line bg-surface p-4">
+          <h3 id="this-device-heading" className={cardHeading}>
+            This device
+          </h3>
+
+          {state === "checking" && <p className="mt-1.5 text-[0.95rem] text-muted">Checking this device…</p>}
+
+          {state === "add-to-home-screen" && (
+            <p className="mt-1.5 text-[0.95rem]">
+              On iPhone, notifications only work in the app on your Home Screen. In Safari, tap Share, then{" "}
+              <b>Add to Home Screen</b>, and open the app from there.
+            </p>
+          )}
+
+          {state === "unsupported" && (
+            <p className="mt-1.5 text-[0.95rem]">This browser can&apos;t show notifications.</p>
+          )}
+
+          {state === "blocked" && (
+            <p className="mt-1.5 text-[0.95rem]">
+              Notifications are blocked for this app.{" "}
+              {iPhone ? (
+                <>
+                  To allow them, open the iPhone&apos;s <b>Settings</b> app, tap <b>Notifications</b>, then{" "}
+                  <b>Donely</b>, and switch on <b>Allow Notifications</b>.
+                </>
+              ) : (
+                <>
+                  To allow them, click the icon at the left of the web address, set <b>Notifications</b> to{" "}
+                  <b>Allow</b>, then reload the page.
+                </>
+              )}
+            </p>
+          )}
+
+          {(state === "on" || state === "off") && (
+            <>
+              {/* Same switch as Daily summary: the app's green when on. Flipping it
+                  on asks iPhone's "Allow notifications?" inside the tap. */}
+              <Switch
+                label="Notifications on this device"
+                checked={heading ? heading === "on" : state === "on"}
+                onChange={(on) => (on ? turnOn() : turnOff())}
+                busy={busy}
+              >
+                {heading === "on"
+                  ? "Turning on…"
+                  : heading === "off"
+                    ? "Turning off…"
+                    : state === "on"
+                      ? "Reminders and your daily summary come to this device."
+                      : "Turn on to get reminders and your daily summary here."}
+              </Switch>
+              {state === "on" && !heading && (
+                <button
+                  type="button"
+                  onClick={sendTest}
+                  disabled={busy}
+                  className="mt-2.5 text-[0.9rem] font-bold text-accent underline underline-offset-[3px] disabled:opacity-50"
+                >
+                  Send test notification
+                </button>
+              )}
+            </>
+          )}
+
+          {/* aria-live: screen readers announce the message when it appears. */}
+          <div role="status" aria-live="polite">
+            {note && <p className={`mt-2 text-[0.9rem] ${note.isError ? "text-high" : "text-muted"}`}>{note.text}</p>}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="all-devices-heading"
+          className="mt-3.5 rounded-[14px] border border-line bg-surface p-4"
+        >
+          <h3 id="all-devices-heading" className={cardHeading}>
+            On all your devices
+          </h3>
+          <NotificationChoicesPanel prefs={prefs} />
+        </section>
+      </div>
+    </>
+  );
+}
+
 
 // Works out what this device can do and whether it's turned on. Whether
 // the server still has this device comes from the one Settings request

@@ -8,7 +8,13 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { RecentlyDeletedRow, RecentlyDeletedScreen, useRecentlyDeleted, type ConfirmRequest } from "./recently-deleted";
 import { CategoriesRow, CategoriesScreen, useCategories } from "./categories-settings";
 import { ChangePasswordScreen } from "./change-password";
-import { NotificationsSection, turnOffNotificationsHere } from "./notifications-settings";
+import {
+  NotificationsRow,
+  NotificationsScreen,
+  turnOffNotificationsHere,
+  useThisDevice,
+} from "./notifications-settings";
+import { useNotificationChoices } from "./notification-choices-panel";
 import { isTimeWheelOpen } from "./time-wheel";
 import { useBackdropClose } from "./use-backdrop-close";
 import { reopened, useModalDialog } from "./use-modal-dialog";
@@ -17,8 +23,9 @@ import { startSettingsLoad } from "./settings-load";
 import type { SettingsLoad } from "@/app/settings-actions";
 
 // The gear button in each screen's header, and the settings sheet it opens.
-// The sheet holds Notifications, Categories, Recently deleted, and last
-// your account (Change password, Sign out, Sign out of all devices).
+// The sheet holds a row each for Notifications, Categories and Recently
+// deleted (each opens its own screen in the sheet), and last your account
+// (Change password, Sign out, Sign out of all devices).
 export function SettingsButton({ email }: { email: string }) {
   // While the sheet is open: everything it shows, loading in one request
   // that starts with the tap (settings-load.ts). null = closed.
@@ -56,11 +63,15 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
   const [binConfirm, setBinConfirm] = useState<ConfirmRequest | null>(null);
   const bin = useRecentlyDeleted(setBinConfirm, load);
   const categories = useCategories(setBinConfirm, load);
-  // Which screen the sheet shows: Settings, Categories, Recently deleted or
-  // Change password. `cameBackFrom`: returned from one, so focus goes back
-  // to its row.
-  const [view, setView] = useState<"settings" | "bin" | "categories" | "password">("settings");
-  const [cameBackFrom, setCameBackFrom] = useState<"bin" | "categories" | "password" | null>(null);
+  // This device's notifications and your notification choices: checked and
+  // loaded when Settings opens, so the row can say "On" or "Off".
+  const device = useThisDevice(load);
+  const notificationChoices = useNotificationChoices(load);
+  // Which screen the sheet shows: Settings, Notifications, Categories,
+  // Recently deleted or Change password. `cameBackFrom`: returned from one,
+  // so focus goes back to its row.
+  const [view, setView] = useState<"settings" | "notifications" | "bin" | "categories" | "password">("settings");
+  const [cameBackFrom, setCameBackFrom] = useState<"notifications" | "bin" | "categories" | "password" | null>(null);
   const passwordRowRef = useRef<HTMLButtonElement>(null);
   const backdropClose = useBackdropClose(onClose);
   // Swipe down to close (iPhone), on any screen. On every screen the header
@@ -70,9 +81,12 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
   const binScrollRef = useRef<HTMLDivElement>(null);
   const categoriesScrollRef = useRef<HTMLDivElement>(null);
   const passwordScrollRef = useRef<HTMLDivElement>(null);
+  const notificationsScrollRef = useRef<HTMLDivElement>(null);
   useSwipeToClose(
     panelRef,
-    view === "bin"
+    view === "notifications"
+      ? notificationsScrollRef
+      : view === "bin"
       ? binScrollRef
       : view === "categories"
         ? categoriesScrollRef
@@ -83,6 +97,10 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
     view,
   );
 
+  function openNotifications() {
+    device.clearNote();
+    setView("notifications");
+  }
   function openBin() {
     bin.clearNote();
     setView("bin");
@@ -112,8 +130,8 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           if (reopened(e)) return;
           onClose();
         }}
-        // Escape on Recently deleted, Categories or Change password goes back
-        // to Settings first.
+        // Escape on Notifications, Recently deleted, Categories or Change
+        // password goes back to Settings first.
         onCancel={(e) => {
           // Escape with a time wheel open only closes the wheel.
           if (isTimeWheelOpen()) {
@@ -129,7 +147,21 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
         {...backdropClose}
         className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-[rgba(10,16,12,.45)]"
       >
-        {view === "bin" ? (
+        {view === "notifications" ? (
+          // A fixed-height panel like Categories: header at the top, the rest scrolls.
+          <div
+            ref={panelRef}
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+          >
+            <NotificationsScreen
+              device={device}
+              prefs={notificationChoices}
+              onBack={backToSettings}
+              onClose={onClose}
+              scrollRef={notificationsScrollRef}
+            />
+          </div>
+        ) : view === "bin" ? (
           // A fixed-height panel: header at the top, the list scrolls in the
           // middle, and the Restore all / Empty bin bar stays at the bottom.
           <div
@@ -168,7 +200,7 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
             className="sheet-in absolute inset-x-0 bottom-0 mx-auto flex max-h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
           >
             {/* The header is the handle: swiping down from it closes the sheet. */}
-            <div data-sheet-handle className="flex-none px-[max(1rem,env(safe-area-inset-left,0px))] pt-2.5 pb-3">
+            <div data-sheet-handle className="flex-none px-[max(1rem,env(safe-area-inset-left,0px))] pt-2.5 pb-1.5">
               <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-line" aria-hidden />
               <div className="flex items-center justify-between gap-2">
                 <h2 id="settings-title" className="font-display text-[1.2rem] font-bold">
@@ -180,11 +212,17 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
               </div>
             </div>
 
+            {/* pt-1.5 (moved from the header's padding): room for the first row's focus
+                outline (2 px, 2 px out), which the scrolling area would cut off. */}
             <div
               ref={settingsScrollRef}
-              className="min-h-0 overflow-y-auto overscroll-contain px-[max(1rem,env(safe-area-inset-left,0px))] pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]"
+              className="min-h-0 overflow-y-auto overscroll-contain px-[max(1rem,env(safe-area-inset-left,0px))] pt-1.5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]"
             >
-              <NotificationsSection load={load} />
+              <NotificationsRow
+                device={device}
+                onOpen={openNotifications}
+                focusOnMount={cameBackFrom === "notifications"}
+              />
 
               <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
               <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />

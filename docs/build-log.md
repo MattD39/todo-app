@@ -2225,3 +2225,31 @@ Short entries, added as each new step is finished and committed.
   "Allow Claude to use your Donely list?" page. The two older pictures,
   which still show "To-Do", are marked "Taken before the app was renamed
   Donely"; I'll retake them later.
+
+- **Dec 5 — Settings redesign, step 1: Notifications gets its own screen.**
+  Settings used to show the whole Notifications card at the top. Now it's a
+  row you tap into, like Categories and Recently deleted, with a short hint
+  on the right: On, Off, "…" while checking, Blocked, "Home Screen only" (in
+  a Safari tab) or "Not available".
+  - **The screen** has the same pinned top bar, swipe down to close and
+    Close straight back to the tab as Categories, and two cards: THIS DEVICE
+    (the switch and the test link) and ON ALL YOUR DEVICES (Daily summary,
+    reminders, lock screen, quiet hours), so it's clear which choices
+    follow the account. The iPhone instructions after "Don't Allow" still
+    read correctly on their own screen.
+  - **Why the check moved:** for the row to say On or Off, the device check
+    now starts when Settings opens, not when the screen opens. Same single
+    request; no server or database change.
+  - **Bug avoided:** the notification choices now load once with Settings
+    (like Categories). Kept inside the screen, leaving and reopening it
+    would have shown the choices from when Settings opened, not what I'd
+    just changed.
+  - **Small fix after testing:** coming back with Escape, the keyboard
+    focus outline around the first row had its top edge cut off by the
+    scrolling area. The list now starts 6 px lower (taken from the header's
+    padding, so the spacing looks the same). Other rows already had room.
+  - **Tested:** my computer tests passed: the row showed "…" then On, the
+    screen showed the two cards, switching off and going back made the row
+    say Off, and Daily summary stayed off after Escape and reopening. Type
+    check and lint pass. (src/components/notifications-settings.tsx,
+    notification-choices-panel.tsx, settings-menu.tsx)
