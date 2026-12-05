@@ -103,8 +103,8 @@ async function checkThisDevice(now: boolean): Promise<void> {
         applicationServerKey: base64UrlToBytes(key),
       });
     } catch (error) {
-      // E.g. the browser wants a tap for this. Settings will show "Off on this
-      // device" with its Turn on button.
+      // E.g. the browser wants a tap for this. Settings will show the
+      // "Notifications on this device" switch off.
       console.warn("Couldn't sign up for notifications again by itself:", error);
       return;
     }

@@ -2137,3 +2137,28 @@ Short entries, added as each new step is finished and committed.
 - **Dec 5 — Daily summary check on the iPhone.** The Daily summary push
   notification arrived on my iPhone this morning as expected. No changes
   needed.
+
+- **Dec 5 — Notifications on this device is now a switch.** Settings had a
+  big "Turn on notifications" button, then "On for this device" with two
+  more buttons (Send test notification, Turn off on this device). Now it's
+  one switch, the same kind as Daily summary below it, and a small "Send
+  test notification" link that only shows when it's on.
+  - **While it works:** the switch moves straight to where it's heading,
+    dims, and says "Turning on…" or "Turning off…", and it can't be flipped
+    again until it's done. Then it shows where it really ended up (so a
+    failed turn-on goes back to off, with the error underneath).
+  - **Same rules as before:** iPhone's "Allow notifications?" question is
+    still asked inside the tap (now the tap on the switch). Turning it off
+    on purpose still stops the app signing up again by itself. The "On" and
+    "Off" success messages were dropped, since the switch already says it.
+    Server messages now say "Switch them on" instead of "Tap Turn on".
+    (src/components/notifications-settings.tsx, the shared switch in
+    src/components/notification-choices-panel.tsx, src/lib/push.ts)
+  - **Tested:** my computer tests passed: Settings showed "Checking this
+    device…" briefly, then the switch on (green) with the test link, and
+    the test notification arrived once; switching off dimmed with "Turning
+    off…", ended grey and the link went away; switching on dimmed with
+    "Turning on…", ended green and the link came back, with no permission
+    question; after dropping the sign-up in the Console, Settings showed
+    "Checking this device…" then the switch on, never off. Type check, lint
+    and production build pass.

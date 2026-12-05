@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { checkDevice, sendTestNotification, turnOffDevice, turnOnDevice } from "@/app/push-actions";
 import { checkThisDeviceNow } from "./keep-notifications-working";
-import { NotificationChoicesPanel } from "./notification-choices-panel";
+import { NotificationChoicesPanel, Switch } from "./notification-choices-panel";
 import { base64UrlToBytes, forgetWanted, readNote, rememberWanted } from "./push-note";
 import type { SettingsLoad } from "@/app/settings-actions";
 
-// Settings → Notifications: turn notifications on or off for THIS device, and
-// send a test one. Each device (your iPhone, your computer) is turned on
+// Settings → Notifications: one switch, "Notifications on this device", turns
+// them on or off for THIS device, and a small link sends a test one. Each device (your iPhone, your computer) is turned on
 // separately. Below that, your choices (NotificationChoicesPanel), which
 // belong to your account and apply on every device.
 //
@@ -16,7 +16,7 @@ import type { SettingsLoad } from "@/app/settings-actions";
 //   - notifications only work in the app added to the Home Screen, not in a
 //     Safari tab, so Safari gets "add it to your Home Screen first";
 //   - the "Allow notifications?" question may only appear right after a tap,
-//     so it's asked inside the Turn on button's tap, never on its own;
+//     so it's asked inside the tap on the switch, never on its own;
 //   - after "Don't Allow" the app can't ask again; only the iPhone's Settings
 //     app can change it, so we say how.
 
@@ -34,6 +34,9 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
   const [state, setState] = useState<State>("checking");
   const [note, setNote] = useState<Note | null>(null);
   const [busy, startBusy] = useTransition();
+  // While the switch is turning on or off: where it's heading. It shows
+  // there, dimmed, and can't be flipped again until it's done.
+  const [heading, setHeading] = useState<"on" | "off" | null>(null);
   const [iPhone, setIPhone] = useState(false);
   // Ready before any tap, so a tap can go straight to the "Allow?" question.
   const registration = useRef<ServiceWorkerRegistration | null>(null);
@@ -53,11 +56,13 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
 
   function turnOn() {
     setNote(null);
+    setHeading("on");
     startBusy(async () => {
       const worker = registration.current;
       const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
       if (!worker || !key) {
         setNote({ text: "Notifications aren't set up on the server yet.", isError: true });
+        setHeading(null);
         return;
       }
       try {
@@ -83,29 +88,37 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
         }
         if (account) rememberWanted(account, subscription.endpoint);
         setState("on");
-        setNote({ text: "Notifications are on for this device.", isError: false });
       } catch (error) {
         console.error("Turning on notifications failed:", error);
         setNote({ text: "Couldn't turn on notifications. Try again in a moment.", isError: true });
+      } finally {
+        setHeading(null); // the switch shows where it really ended up
       }
     });
   }
 
   function turnOff() {
     setNote(null);
+    setHeading("off");
     startBusy(async () => {
-      const subscription = await registration.current?.pushManager.getSubscription();
-      if (subscription) {
-        const { error } = await turnOffDevice(subscription.endpoint);
-        if (error) {
-          setNote({ text: error, isError: true });
-          return;
+      try {
+        const subscription = await registration.current?.pushManager.getSubscription();
+        if (subscription) {
+          const { error } = await turnOffDevice(subscription.endpoint);
+          if (error) {
+            setNote({ text: error, isError: true });
+            return;
+          }
+          await subscription.unsubscribe().catch(() => {});
         }
-        await subscription.unsubscribe().catch(() => {});
+        forgetWanted(); // turned off on purpose: never sign up again by itself
+        setState("off");
+      } catch (error) {
+        console.error("Turning off notifications failed:", error);
+        setNote({ text: "Couldn't turn off notifications. Try again in a moment.", isError: true });
+      } finally {
+        setHeading(null);
       }
-      forgetWanted(); // turned off on purpose: never sign up again by itself
-      setState("off");
-      setNote({ text: "Notifications are off for this device.", isError: false });
     });
   }
 
@@ -115,21 +128,19 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
       const subscription = await registration.current?.pushManager.getSubscription();
       if (!subscription) {
         setState("off");
-        setNote({ text: "Notifications aren't on for this device. Tap Turn on first.", isError: true });
+        setNote({ text: "Notifications aren't on for this device. Switch them on first.", isError: true });
         return;
       }
       const { error } = await sendTestNotification(subscription.endpoint);
       if (error) {
         // The server forgot an expired address, so this device shows as off.
-        if (/expired|Tap Turn on/.test(error)) setState("off");
+        if (/expired|Switch them on/.test(error)) setState("off");
         setNote({ text: error, isError: true });
         return;
       }
       setNote({ text: "Sent. It should appear in a few seconds.", isError: false });
     });
   }
-
-  const buttonStyle = "mt-3 w-full rounded-xl border border-line bg-bg p-3 font-bold disabled:opacity-50";
 
   return (
     <section aria-labelledby="notifications-heading" className="rounded-[14px] border border-line bg-surface p-4">
@@ -170,29 +181,34 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
         </p>
       )}
 
-      {state === "off" && (
+      {(state === "on" || state === "off") && (
         <>
-          <p className="mt-1.5 text-[0.95rem]">Off on this device.</p>
-          <button
-            type="button"
-            onClick={turnOn}
-            disabled={busy}
-            className="mt-3 w-full rounded-xl bg-accent p-3 font-bold text-accent-ink disabled:opacity-50"
+          {/* Same switch as Daily summary: the app's green when on. Flipping it
+              on asks iPhone's "Allow notifications?" inside the tap. */}
+          <Switch
+            label="Notifications on this device"
+            checked={heading ? heading === "on" : state === "on"}
+            onChange={(on) => (on ? turnOn() : turnOff())}
+            busy={busy}
           >
-            {busy ? "Turning on…" : "Turn on notifications"}
-          </button>
-        </>
-      )}
-
-      {state === "on" && (
-        <>
-          <p className="mt-1.5 text-[0.95rem]">On for this device.</p>
-          <button type="button" onClick={sendTest} disabled={busy} className={buttonStyle}>
-            Send test notification
-          </button>
-          <button type="button" onClick={turnOff} disabled={busy} className={`${buttonStyle} text-muted`}>
-            Turn off on this device
-          </button>
+            {heading === "on"
+              ? "Turning on…"
+              : heading === "off"
+                ? "Turning off…"
+                : state === "on"
+                  ? "Reminders and your daily summary come to this device."
+                  : "Turn on to get reminders and your daily summary here."}
+          </Switch>
+          {state === "on" && !heading && (
+            <button
+              type="button"
+              onClick={sendTest}
+              disabled={busy}
+              className="mt-2.5 text-[0.9rem] font-bold text-accent underline underline-offset-[3px] disabled:opacity-50"
+            >
+              Send test notification
+            </button>
+          )}
         </>
       )}
 

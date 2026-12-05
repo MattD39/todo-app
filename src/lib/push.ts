@@ -10,7 +10,7 @@ export { PushError };
 // ─────────────────────────────────────────────────────────────────────────────
 // Push notifications (Phase 9): the devices that turned them on, and sending.
 //
-// How it works, in short: when you tap "Turn on notifications", your browser
+// How it works, in short: when you switch on "Notifications on this device", your browser
 // asks its push service (Apple's on iPhone) for a private delivery address for
 // this one device, plus two keys. We keep those in the PushDevice table. To
 // notify you, the server scrambles the message with the device's keys (so the
@@ -121,7 +121,7 @@ export async function isDeviceSaved(endpoint: unknown): Promise<{ saved: boolean
   return row ? { saved: true, account: user.id } : { saved: false, account: null };
 }
 
-// Turn off: forgets this one device.
+// Switching off: forgets this one device.
 export async function removeDevice(endpoint: unknown): Promise<void> {
   if (!isPushAddress(endpoint)) return;
   const user = await getCurrentUser();
@@ -135,12 +135,12 @@ export async function removeAllDevices(userId: string): Promise<void> {
 
 // The "Send test notification" button: sends one to this device only.
 export async function sendTestTo(endpoint: unknown): Promise<void> {
-  if (!isPushAddress(endpoint)) throw new PushError("Notifications aren't on for this device. Tap Turn on first.");
+  if (!isPushAddress(endpoint)) throw new PushError("Notifications aren't on for this device. Switch them on first.");
   const user = await getCurrentUser();
   const device = await runAsUser(user.id, (tx) =>
     tx.pushDevice.findFirst({ where: { userId: user.id, endpoint }, select: { endpoint: true, p256dh: true, auth: true } }),
   );
-  if (!device) throw new PushError("Notifications aren't on for this device. Tap Turn on first.");
+  if (!device) throw new PushError("Notifications aren't on for this device. Switch them on first.");
 
   const result = await deliver(device, {
     title: "Test notification",
@@ -149,7 +149,7 @@ export async function sendTestTo(endpoint: unknown): Promise<void> {
   });
   if (result === "gone") {
     await runAsUser(user.id, (tx) => tx.pushDevice.deleteMany({ where: { userId: user.id, endpoint } }));
-    throw new PushError("This device's notification sign-up has expired. Tap Turn on to set it up again.");
+    throw new PushError("This device's notification sign-up has expired. Switch them on to set it up again.");
   }
 }
 

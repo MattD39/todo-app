@@ -155,20 +155,24 @@ export function NotificationChoicesPanel({ load }: { load: Promise<SettingsLoad>
 }
 
 // An on/off switch with a short explanation underneath. The whole row is
-// tappable.
-function Switch({
+// tappable. Also used for "Notifications on this device"
+// (notifications-settings.tsx), where `busy` dims it and stops a second flip
+// while it's turning on or off.
+export function Switch({
   label,
   checked,
   onChange,
+  busy = false,
   children,
 }: {
   label: string;
   checked: boolean;
   onChange: (on: boolean) => void;
+  busy?: boolean;
   children: ReactNode;
 }) {
   return (
-    <label className="mt-3.5 flex cursor-pointer items-start gap-3">
+    <label className={`mt-3.5 flex items-start gap-3 ${busy ? "cursor-wait" : "cursor-pointer"}`}>
       <span className="flex-1">
         <span className="block text-[0.95rem] font-bold">{label}</span>
         <span className="mt-0.5 block text-[0.85rem] text-muted">{children}</span>
@@ -178,11 +182,13 @@ function Switch({
         role="switch"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
+        disabled={busy}
+        aria-busy={busy}
         className="peer sr-only"
       />
       <span
         aria-hidden
-        className="relative mt-0.5 h-[1.75rem] w-[3rem] flex-none rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-[0.1875rem] after:left-[0.1875rem] after:size-[1.375rem] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-[1.25rem]"
+        className="relative mt-0.5 h-[1.75rem] w-[3rem] flex-none rounded-full bg-line transition-colors peer-checked:bg-accent peer-disabled:opacity-50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-[0.1875rem] after:left-[0.1875rem] after:size-[1.375rem] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-[1.25rem]"
       />
     </label>
   );
