@@ -2162,3 +2162,9 @@ Short entries, added as each new step is finished and committed.
     question; after dropping the sign-up in the Console, Settings showed
     "Checking this device…" then the switch on, never off. Type check, lint
     and production build pass.
+  - **iPhone tests passed** (live site, after the new version was Ready):
+    the switch showed green and lined up with Daily summary; the test link
+    said "Sent…" and one notification arrived; switching off dimmed with
+    "Turning off…", ended grey and the link went away; switching on dimmed
+    with "Turning on…", ended green and the link came back, with no "Allow
+    notifications?" question.
