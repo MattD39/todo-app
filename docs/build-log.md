@@ -2212,3 +2212,16 @@ Short entries, added as each new step is finished and committed.
     and "Lists · Donely", Create account says "Donely is invite-only for
     now.", and Chat answered that the app is called Donely. The connector
     check (npm run check:mcp), type check, lint and production build pass.
+  - **iPhone tests passed** (live site, after the new version was Ready): I
+    removed the app and added it again, and it showed the Donely label and
+    the new icon; the sign-in page looks sharp; the test notification
+    showed Donely with the new icon; and the Claude connector ticked a task
+    with no reconnect needed.
+
+- **Dec 5 — The app becomes Donely: README (step c).** The README now
+  starts with the Donely logo (a copy saved in docs/images, so it shows
+  even if the live site is down), the name and the tagline. The claude.ai
+  steps say to give the connector a name (for example Donely) and show the
+  "Allow Claude to use your Donely list?" page. The two older pictures,
+  which still show "To-Do", are marked "Taken before the app was renamed
+  Donely"; I'll retake them later.

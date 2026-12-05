@@ -1,6 +1,10 @@
-# To-Do: a task app that Claude can use
+<img src="docs/images/donely-logo.png" width="72" alt="The Donely logo: a white chat bubble on a green rounded square, with a mini list inside: one ticked row and two still to do">
 
-A personal to-do app (web + iPhone home-screen app) with Claude built in, and an **MCP server** so people can manage their tasks from inside Claude itself: claude.ai, the Claude iPhone app, Claude Desktop or Claude Code.
+# Donely: a task app that Claude can use
+
+_From to-do to done._
+
+Donely is a personal to-do app (web + iPhone home-screen app) with Claude built in, and an **MCP server** so people can manage their tasks from inside Claude itself: claude.ai, the Claude iPhone app, Claude Desktop or Claude Code.
 
 **Live:** https://mattd-tasks.vercel.app (sign-ups are currently closed)
 
@@ -23,7 +27,7 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 
 <p>
   <img src="docs/screenshots/claude-mcp.png" width="600" alt="claude.ai answering 'What's due on my To-Do list this week?' after calling the To-Do connector (Listed To-Do open tasks): two overdue tasks, one due today, five coming up by day, and three with no due date"><br>
-  <em>My own Claude (claude.ai) answering "What's due on my To-Do list this week?" through the app's MCP server.</em>
+  <em>My own Claude (claude.ai) answering "What's due on my To-Do list this week?" through the app's MCP server. (Taken before the app was renamed Donely.)</em>
 </p>
 
 > **How it was built:** I designed and directed this project with **Claude Code** (Anthropic's AI coding agent). I set the goals, made the product and security decisions, reviewed each step and tested every feature by hand. Claude Code wrote the code to my plans, one small step at a time.
@@ -50,15 +54,15 @@ A personal to-do app (web + iPhone home-screen app) with Claude built in, and an
 
 ### Connecting it (claude.ai)
 
-1. Go to **Settings → Plugins → Connectors**, then **Browse plugins → Add custom connector**, and enter the URL `https://mattd-tasks.vercel.app/api/mcp`. (Menu names can vary by Claude plan.)
-2. Claude sends you to the app's own **"Allow Claude to use your To-Do list?"** page. Sign in, check what it may do, press **Allow**.
-3. In any chat, switch on the To-Do connector. It also works in the Claude iPhone app.
+1. Go to **Settings → Plugins → Connectors**, then **Browse plugins → Add custom connector**, give it a name (for example Donely) and enter the URL `https://mattd-tasks.vercel.app/api/mcp`. (Menu names can vary by Claude plan.)
+2. Claude sends you to the app's own **"Allow Claude to use your Donely list?"** page. Sign in, check what it may do, press **Allow**.
+3. In any chat, switch on the connector. It also works in the Claude iPhone app.
 
 ### Connecting it (Grok)
 
 Add a custom connector in Grok with the same URL, `https://mattd-tasks.vercel.app/api/mcp`. No headers are needed: Grok signs in through the same sign-in and **"Allow?"** pages as Claude.
 
-> **Note for Grok users:** after new tools are added to the app, Grok may keep its old tool list. Remove the To-Do connector in Grok, add it again with the same URL, then start a new chat. Claude picks up new tools by itself.
+> **Note for Grok users:** after new tools are added to the app, Grok may keep its old tool list. Remove the connector in Grok, add it again with the same URL, then start a new chat. Claude picks up new tools by itself.
 
 ### The tools
 
@@ -126,7 +130,7 @@ Shopping-style lists, like Groceries or Hardware store, separate from tasks.
 
 <p>
   <img src="docs/images/lock-screen-reminder.png" width="260" alt="iPhone lock screen showing a notification: Reminder from To-Do, A task is due in 15 min. The task name is hidden"><br>
-  <em>A reminder on my iPhone lock screen. Task names stay hidden unless you switch them on.</em>
+  <em>A reminder on my iPhone lock screen. Task names stay hidden unless you switch them on. (Taken before the app was renamed Donely.)</em>
 </p>
 
 Works in the iPhone home-screen app (iOS 16.4 or later) and in desktop browsers.
