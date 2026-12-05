@@ -2133,3 +2133,7 @@ Short entries, added as each new step is finished and committed.
     "Off" and ended on "On for this device" without a tap, and the test
     notification arrived once. The same sign-up came back (same
     fingerprint), one row per device.
+
+- **Dec 5 — Daily summary check on the iPhone.** The Daily summary push
+  notification arrived on my iPhone this morning as expected. No changes
+  needed.
