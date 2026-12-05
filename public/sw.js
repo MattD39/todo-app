@@ -67,7 +67,7 @@ self.addEventListener("push", (event) => {
   } catch {
     // Not JSON: fall back to the plain message below.
   }
-  const title = typeof message.title === "string" && message.title ? message.title : "To-Do";
+  const title = typeof message.title === "string" && message.title ? message.title : "Donely";
   const body = typeof message.body === "string" ? message.body : "";
   const url = typeof message.url === "string" && message.url.startsWith("/") ? message.url : "/";
   event.waitUntil(self.registration.showNotification(title, { body, data: { url }, icon: "/app-icon.png" }));

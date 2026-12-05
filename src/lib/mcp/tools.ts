@@ -91,7 +91,7 @@ function given<T>(value: T | "" | undefined): T | undefined {
 }
 
 const AFTER_CHANGE =
-  "Tell the user briefly what changed. There's no delete tool: a task added by mistake can be deleted in the To-Do app.";
+  "Tell the user briefly what changed. There's no delete tool: a task added by mistake can be deleted in the Donely app.";
 
 const MAX_FINISHED_DAYS = 31;
 const MAX_FINISHED_SHOWN = 100;
@@ -102,7 +102,7 @@ export function registerTools(server: McpServer) {
     {
       title: "List open tasks",
       description:
-        "Lists the user's open (not yet finished) tasks from their To-Do app, soonest due first, with each " +
+        "Lists the user's open (not yet finished) tasks from their Donely app, soonest due first, with each " +
         "task's id, due date and time, priority, category, repeat and how many steps are done. Use `show` to " +
         "pick which ones (default all) and `category` to keep only one category. Dates are in the user's time zone. " +
         "Also lists the user's saved categories.",
@@ -258,7 +258,7 @@ export function registerChangeTools(server: McpServer) {
     {
       title: "Add a task",
       description:
-        "Adds a new task to the user's To-Do list. Only add what the user asked for. Work out dates from " +
+        "Adds a new task to the user's Donely list. Only add what the user asked for. Work out dates from " +
         "today's date in the user's time zone (list_open_tasks shows it). Leave out fields the user didn't mention. " +
         TASK_OR_LIST,
       inputSchema: z.object({
@@ -393,7 +393,7 @@ export function registerChangeTools(server: McpServer) {
       title: "Tick off a task",
       description:
         "Ticks off an open task. A repeating task isn't finished for good: it moves on to its next date. " +
-        "The user can untick it in the To-Do app. If the task also matches an item still to get on one of " +
+        "The user can untick it in the Donely app. If the task also matches an item still to get on one of " +
         "the user's lists (task \"Buy milk\", item \"Milk\"), it isn't ticked until you've asked the user which " +
         "they mean: then call again with user_chose.",
       inputSchema: z.object({
@@ -442,7 +442,7 @@ export function registerChangeTools(server: McpServer) {
     {
       title: "Save a category to the list",
       description:
-        "Puts a category on the user's saved category list (the list the To-Do app offers when picking a " +
+        "Puts a category on the user's saved category list (the list the Donely app offers when picking a " +
         "category). Use it ONLY when the user said yes to saving it, or asked you to save a category. A " +
         "one-off category with that name keeps its tasks and becomes saved. Saved categories can be " +
         "renamed or deleted in the app's Settings → Categories.",
@@ -486,7 +486,7 @@ async function save(change: ChatChange): Promise<CallToolResult> {
     return text(`Not saved: ${result.summary}. ${result.error}`, true);
   if (change.kind === "save-category") {
     return text(
-      `Done: ${result.summary}. The To-Do app now offers it when picking a category. ` +
+      `Done: ${result.summary}. The Donely app now offers it when picking a category. ` +
         "Tell the user briefly; they can rename or delete it in Settings → Categories.",
     );
   }
@@ -539,7 +539,7 @@ async function clock(): Promise<{
   const now = nowIn(timeZone);
   const unknown =
     timeZone === "UTC"
-      ? " If that's not the user's time zone, opening the To-Do app once fixes it."
+      ? " If that's not the user's time zone, opening the Donely app once fixes it."
       : "";
   const header = `Right now for the user it's ${formatDay(now.today, { withYear: true })} (${now.today}), ${formatTime(now.time)}, time zone ${timeZone}.${unknown}`;
   return { now, timeZone, header };

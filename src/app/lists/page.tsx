@@ -5,7 +5,7 @@ import { listsSummary } from "@/lib/list-rules";
 import { carriedCategories, ListsScreen, ScreenLoading, type SearchParams } from "@/components/screen";
 import { ListsOverview } from "@/components/lists";
 
-export const metadata: Metadata = { title: "Lists · To-Do" };
+export const metadata: Metadata = { title: "Lists · Donely" };
 
 // The Lists screen: your lists A to Z, each with how many items are left,
 // and a New list button. Lists are things that aren't tasks (Groceries,

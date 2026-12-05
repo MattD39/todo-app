@@ -6,8 +6,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "To-Do",
-    short_name: "To-Do",
+    name: "Donely",
+    short_name: "Donely",
     description: "A personal to-do list with categories, recurring tasks and a calendar.",
     start_url: "/",
     scope: "/",

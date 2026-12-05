@@ -65,11 +65,11 @@ export const TASK_OR_LIST =
   "or a task, ask. Anything that isn't that kind of thing (\"call the dentist\") is a task.";
 
 const AFTER_TICK =
-  "Tell the user briefly what was ticked. They can untick an item on the To-Do app's Lists tab.";
+  "Tell the user briefly what was ticked. They can untick an item on the Donely app's Lists tab.";
 
 const AFTER_CHANGE =
   "Tell the user briefly what changed. There's no delete tool: something added by mistake can be deleted on " +
-  "the To-Do app's Lists tab.";
+  "the Donely app's Lists tab.";
 
 export function registerListTools(server: McpServer) {
   server.registerTool(
@@ -77,7 +77,7 @@ export function registerListTools(server: McpServer) {
     {
       title: "List the user's lists",
       description:
-        "Shows the user's lists from their To-Do app (things that aren't tasks, like a grocery or packing " +
+        "Shows the user's lists from their Donely app (things that aren't tasks, like a grocery or packing " +
         "list), A to Z: each with what's still to get and what's ticked. Give `list` to see just one list " +
         "(a close name works: \"grocery\" finds Groceries). List items have no dates and aren't tasks: never " +
         "count them as tasks.",

@@ -5,7 +5,7 @@ import { registerChangeTools, registerTools } from "@/lib/mcp/tools";
 
 // /api/mcp: the MCP server. This is the address you give Claude (claude.ai,
 // the Claude iPhone app, Claude Desktop or Claude Code) to connect it to your
-// To-Do list. MCP (Model Context Protocol) is the standard way to give Claude
+// Donely list. MCP (Model Context Protocol) is the standard way to give Claude
 // extra tools; Claude does the thinking on its side, so this costs no Claude
 // money here.
 //

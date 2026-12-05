@@ -5,7 +5,7 @@ import { leftLabel } from "@/lib/list-rules";
 import { carriedCategories, ListsScreen, ScreenLoading, Status, type SearchParams } from "@/components/screen";
 import { ItemList, ListPage } from "@/components/lists";
 
-export const metadata: Metadata = { title: "List · To-Do" };
+export const metadata: Metadata = { title: "List · Donely" };
 
 // One list's own page. Pinned at the top: its name, ← Lists, ⋯ (Rename,
 // Delete list) and the Add box. Below: its items (not ticked, then ticked).

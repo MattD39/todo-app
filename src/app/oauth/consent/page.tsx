@@ -5,17 +5,17 @@ import { getSignedInUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DecisionButtons } from "./decision-buttons";
 
-export const metadata: Metadata = { title: "Allow access · To-Do" };
+export const metadata: Metadata = { title: "Allow access · Donely" };
 
 // /oauth/consent: the "Allow Claude?" page. When you connect Claude (or
-// another app) to your To-Do list, Supabase sends you here with
+// another app) to your Donely list, Supabase sends you here with
 // ?authorization_id=… (this path is set in Supabase: Authentication →
 // OAuth Server → Authorization Path). You must be signed in first; the proxy
 // sends you to sign in and back here if you aren't.
 export default function ConsentPage({ searchParams }: PageProps<"/oauth/consent">) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-[27.5rem] flex-col justify-center px-4 py-10">
-      <h1 className="font-display text-[1.75rem] leading-tight font-bold tracking-tight">To-Do</h1>
+      <h1 className="font-display text-[1.75rem] leading-tight font-bold tracking-tight">Donely</h1>
       <Suspense fallback={<p className="mt-4 text-muted">Loading…</p>}>
         <Consent searchParams={searchParams} />
       </Suspense>
@@ -51,7 +51,7 @@ async function Consent({ searchParams }: { searchParams: PageProps<"/oauth/conse
   return (
     <>
       <p className="mt-1 text-muted">Signed in as {data.user.email || user.email}</p>
-      <h2 className="mt-6 font-display text-[1.3rem] font-bold">Allow {data.client.name || "this app"} to use your To-Do list?</h2>
+      <h2 className="mt-6 font-display text-[1.3rem] font-bold">Allow {data.client.name || "this app"} to use your Donely list?</h2>
       <p className="mt-3">It will be able to:</p>
       <ul className="mt-1.5 list-disc pl-5">
         <li>see your tasks, their steps and notes, and what you&apos;ve finished</li>

@@ -2189,3 +2189,26 @@ Short entries, added as each new step is finished and committed.
     shows the small icon; the logo stays green with a white bubble in dark
     mode; and the test notification showed the new full logo. Type check
     and lint pass. The name everywhere else comes in step b.
+
+- **Dec 5 — The app becomes Donely: the name everywhere (step b).** Every
+  place that said "To-Do" now says **Donely**: the name under the iPhone
+  icon and in the app manifest, page titles ("Sign in · Donely", "Lists ·
+  Donely"…), the Create account line ("Donely is invite-only for now."),
+  the "Allow Claude to use your Donely list?" page, the backup title on
+  notifications, and the iPhone instructions in Settings ("tap
+  Notifications, then Donely").
+  - **Claude knows the new name:** the connector's tool descriptions now
+    say "the Donely app", and Chat's instructions tell Claude it's the
+    assistant inside Donely.
+  - **What didn't change:** the web address, the GitHub repository, the
+    database and the connector's address, so claude.ai and Grok stay
+    connected. The connector is still called "To-Do" inside claude.ai and
+    Grok, because I typed that name there myself; renaming it is up to me.
+  - **On the iPhone:** iOS saves an app's icon and name when it's added to
+    the Home Screen, so the app has to be removed and added again to show
+    Donely. The re-added app counts as new: sign in again and switch
+    notifications on again.
+  - **Tested:** my computer tests passed: the tabs say "Sign in · Donely"
+    and "Lists · Donely", Create account says "Donely is invite-only for
+    now.", and Chat answered that the app is called Donely. The connector
+    check (npm run check:mcp), type check, lint and production build pass.

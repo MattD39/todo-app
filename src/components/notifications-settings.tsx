@@ -169,7 +169,7 @@ export function NotificationsSection({ load }: { load: Promise<SettingsLoad> }) 
           Notifications are blocked for this app.{" "}
           {iPhone ? (
             <>
-              To allow them, open the iPhone&apos;s <b>Settings</b> app, tap <b>Notifications</b>, then <b>To-Do</b>,
+              To allow them, open the iPhone&apos;s <b>Settings</b> app, tap <b>Notifications</b>, then <b>Donely</b>,
               and switch on <b>Allow Notifications</b>.
             </>
           ) : (
