@@ -2280,3 +2280,14 @@ Short entries, added as each new step is finished and committed.
     check, lint and the production build pass.
     (src/components/account-settings.tsx, settings-menu.tsx,
     change-password.tsx)
+  - **iPhone tests passed (steps 1 and 2 together):** the four rows in the
+    new order, and swipe down closes Settings; on Notifications the top bar
+    stays pinned while the cards scroll, swipe down closes, and Close goes
+    straight back to the tab; switching notifications off and on makes the
+    row say Off, then On; on Account, swipe down and Close both work; and on
+    Change password the top bar with "‹ Account" stays visible with the
+    keyboard open.
+  - **Deploy hiccup:** after I pushed, Vercel didn't pick up cdc3b88 (no
+    deploy status showed on the GitHub commit). I pushed an empty commit
+    ("Trigger Vercel deploy") and that one deployed. Worth remembering:
+    if the commit on GitHub shows no status, Vercel hasn't seen it.
