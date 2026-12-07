@@ -2316,3 +2316,10 @@ Short entries, added as each new step is finished and committed.
     lint and the production build pass. (src/app/globals.css,
     task-editor.tsx, settings-menu.tsx, and the handle bar in each Settings
     screen)
+  - **iPhone check passed:** New task and Settings both still slide up from
+    the bottom edge with the grey bar showing, and swipe down closes each.
+
+- **Dec 6 — Settings redesign, step 3: README.** A new Settings section
+  describes the four rows and their screens (Account, Notifications,
+  Categories, Recently deleted) and how the sheets behave on the iPhone
+  and on a computer. The project layout lists the Settings files.

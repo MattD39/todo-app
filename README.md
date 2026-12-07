@@ -158,6 +158,17 @@ Works in the iPhone home-screen app (iOS 16.4 or later) and in desktop browsers.
 
 The full story, including the iPhone-only bug found while testing, is in the [build log](docs/build-log.md).
 
+## Settings
+
+The gear in the top corner opens Settings: four rows, each opening its own screen inside the sheet.
+
+- **Account**, with your email in grey under it: Change password, Sign out, and Sign out of all devices (for a lost phone). Both sign-outs ask "are you sure?" first. Changing your password signs out every other device.
+- **Notifications**, with a hint on the row (On, Off, Blocked and so on): two cards, **This device** (the on/off switch and a test notification) and **On all your devices** (daily summary, reminders, task names on the lock screen, quiet hours), so it's clear which choices follow your account.
+- **Categories**, with a count: add, rename and delete your saved categories.
+- **Recently deleted**, with a count: deleted tasks stay here for 30 days, with Restore and Delete forever on each, plus Restore all and Empty bin.
+
+**Phone and computer:** on the iPhone, Settings and the task sheet slide up from the bottom and swipe down to close. On a computer (mouse or trackpad), they float as a centred card with space above and below, and no grey handle bar.
+
 ## Testing
 
 Besides hand-testing every feature, the project has automated checks:
@@ -229,6 +240,8 @@ src/lib/tasks.ts    all task reads and writes (always as the signed-in user)
 src/lib/lists.ts    all list reads and writes (same)
 src/lib/list-rules.ts  close names, plurals ("egg" = "Eggs"), item order and moving an item, does an item match a task
 src/components/lists.tsx  the Lists screens: ticking, swipe to delete, drag to reorder
+src/components/settings-menu.tsx  the Settings sheet; each screen has its own file
+                    (account-settings, notifications-settings, categories-settings, recently-deleted, change-password)
 src/lib/ai.ts       Claude features: prompts, tools, streaming
 src/lib/mcp/        MCP sign-in checks and tools (list tools in list-tools.ts)
 src/lib/usage.ts    per-user limits
