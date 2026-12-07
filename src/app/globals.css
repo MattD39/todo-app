@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* computer: classes that only apply with a mouse or trackpad (the same test
+   as the bigger text below and Chat's Enter key). Phones never match, so
+   iPhone sheets stay exactly as they are. Used to float the bottom sheets
+   (task editor, Settings) as a centred card on a computer. */
+@custom-variant computer (@media (hover: hover) and (pointer: fine));
+
 /* Colour tokens carried over from the old app (reference/old-todo-app.html). */
 :root {
   --bg: #f1f4f0;

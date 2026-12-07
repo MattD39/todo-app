@@ -165,7 +165,7 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           // A fixed-height panel like Categories: header at the top, the rest scrolls.
           <div
             ref={panelRef}
-            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] computer:top-1/2 computer:bottom-auto computer:w-[calc(100%-2rem)] computer:-translate-y-1/2 computer:rounded-[18px] bg-bg text-ink"
           >
             <NotificationsScreen
               device={device}
@@ -180,7 +180,7 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           // middle, and the Restore all / Empty bin bar stays at the bottom.
           <div
             ref={panelRef}
-            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] computer:top-1/2 computer:bottom-auto computer:w-[calc(100%-2rem)] computer:-translate-y-1/2 computer:rounded-[18px] bg-bg text-ink"
           >
             <RecentlyDeletedScreen bin={bin} onBack={backToSettings} onClose={onClose} scrollRef={binScrollRef} />
           </div>
@@ -188,7 +188,7 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           // Same shape: header at the top, the rest scrolls.
           <div
             ref={panelRef}
-            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] computer:top-1/2 computer:bottom-auto computer:w-[calc(100%-2rem)] computer:-translate-y-1/2 computer:rounded-[18px] bg-bg text-ink"
           >
             <CategoriesScreen
               categories={categories}
@@ -201,7 +201,7 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           // Same shape again.
           <div
             ref={panelRef}
-            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] computer:top-1/2 computer:bottom-auto computer:w-[calc(100%-2rem)] computer:-translate-y-1/2 computer:rounded-[18px] bg-bg text-ink"
           >
             <ChangePasswordScreen email={email} onBack={backToAccount} onClose={onClose} scrollRef={passwordScrollRef} />
           </div>
@@ -209,7 +209,7 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           // Same shape again.
           <div
             ref={panelRef}
-            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] computer:top-1/2 computer:bottom-auto computer:w-[calc(100%-2rem)] computer:-translate-y-1/2 computer:rounded-[18px] bg-bg text-ink"
           >
             <AccountScreen
               email={email}
@@ -234,11 +234,11 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           // is always in reach.
           <div
             ref={panelRef}
-            className="sheet-in absolute inset-x-0 bottom-0 mx-auto flex max-h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+            className="sheet-in absolute inset-x-0 bottom-0 mx-auto flex max-h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] computer:top-1/2 computer:bottom-auto computer:w-[calc(100%-2rem)] computer:-translate-y-1/2 computer:rounded-[18px] bg-bg text-ink"
           >
             {/* The header is the handle: swiping down from it closes the sheet. */}
             <div data-sheet-handle className="flex-none px-[max(1rem,env(safe-area-inset-left,0px))] pt-2.5 pb-1.5">
-              <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-line" aria-hidden />
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-line computer:invisible" aria-hidden />
               <div className="flex items-center justify-between gap-2">
                 <h2 id="settings-title" className="font-display text-[1.2rem] font-bold">
                   Settings

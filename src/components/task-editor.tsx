@@ -413,12 +413,12 @@ function TaskSheet({
       {/* scroll-pt keeps a box you tap from hiding under the sticky top bar. */}
       <div
         ref={panelRef}
-        className="sheet-in absolute inset-x-0 bottom-0 mx-auto max-h-[92%] w-full max-w-[40rem] scroll-pt-20 overflow-y-auto overscroll-contain rounded-t-[18px] bg-bg px-[max(1rem,env(safe-area-inset-left,0px))] pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-ink"
+        className="sheet-in absolute inset-x-0 bottom-0 mx-auto max-h-[92%] w-full max-w-[40rem] scroll-pt-20 overflow-y-auto overscroll-contain rounded-t-[18px] computer:top-1/2 computer:bottom-auto computer:w-[calc(100%-2rem)] computer:-translate-y-1/2 computer:rounded-[18px] bg-bg px-[max(1rem,env(safe-area-inset-left,0px))] pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-ink"
       >
         {/* The top bar stays put while the form scrolls under it, iPhone-style:
             Close on the left, Add / Save on the right, always in reach. */}
         <div data-sheet-handle className="sticky top-0 z-10 -mx-1 mb-2 bg-bg px-1 pt-2.5 pb-2">
-          <div className="mx-auto mb-2 h-1 w-10 rounded bg-line" aria-hidden />
+          <div className="mx-auto mb-2 h-1 w-10 rounded bg-line computer:invisible" aria-hidden />
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <button type="button" onClick={onClose} className="justify-self-start py-1.5 pr-3 text-muted">
               Close

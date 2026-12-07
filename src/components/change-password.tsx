@@ -37,7 +37,7 @@ export function ChangePasswordScreen({
     <>
       {/* The header is the handle: swiping down from it closes the sheet. */}
       <div data-sheet-handle className="flex-none px-[max(1rem,env(safe-area-inset-left,0px))] pt-2.5 pb-2">
-        <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-line" aria-hidden />
+        <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-line computer:invisible" aria-hidden />
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <button
             ref={backRef}

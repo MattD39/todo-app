@@ -2291,3 +2291,28 @@ Short entries, added as each new step is finished and committed.
     deploy status showed on the GitHub commit). I pushed an empty commit
     ("Trigger Vercel deploy") and that one deployed. Worth remembering:
     if the commit on GitHub shows no status, Vercel hasn't seen it.
+
+- **Dec 6 — Floating sheets on the computer.** On a computer, the task
+  sheet (New task and editing a task) and the Settings sheet, with all its
+  inner screens, used to sit on the bottom edge of the window, like on a
+  phone. Now they float as a centred card, with rounded corners all round
+  and space above and below.
+  - **How it tells a computer from a phone:** a new "computer only" style
+    switch that applies with a mouse or trackpad, the same test the app
+    already used for the bigger text and Chat's Enter key. An iPhone never
+    matches it, so iPhone sheets are unchanged: they still slide up from
+    the bottom and swipe down to close.
+  - **Choices I made:** centred rather than lifted a fixed gap off the
+    bottom, so short sheets like main Settings sit in the middle of a big
+    screen, like the "Are you sure?" box. Tall screens keep 92% of the
+    window height, which leaves about 4% above and below. The small grey
+    handle bar is hidden on the computer, since it's only a hint that you
+    can swipe down (touch only). It keeps its space, so nothing moves.
+  - **Tested:** my computer tests passed: New task floats centred with no
+    grey bar and closes with Close, Escape and clicking outside; a tall
+    edited task stops with a gap above and below and scrolls under the
+    pinned top bar; Settings and Notifications float with no grey bar, the
+    top bar stays put, and Close goes straight back to the tab. Type check,
+    lint and the production build pass. (src/app/globals.css,
+    task-editor.tsx, settings-menu.tsx, and the handle bar in each Settings
+    screen)
