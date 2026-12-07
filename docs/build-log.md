@@ -2253,3 +2253,30 @@ Short entries, added as each new step is finished and committed.
     say Off, and Daily summary stayed off after Escape and reopening. Type
     check and lint pass. (src/components/notifications-settings.tsx,
     notification-choices-panel.tsx, settings-menu.tsx)
+  - **Outline retest passed** after the 6 px fix: the first row's focus
+    outline shows in full.
+
+- **Dec 6 — Settings redesign, step 2: Account gets its own screen.**
+  The main Settings screen is now just four rows, in this order: Account
+  (with my email as a small grey line under it), Notifications, Categories
+  and Recently deleted (each with its count).
+  - **The Account screen** has the same top bar, swipe down to close and
+    Close as the others. It shows "Signed in as …", the Change password
+    row, and under that Sign out and Sign out of all devices.
+  - **Why the sign-out buttons moved:** I was asked whether they should
+    stay at the bottom of Settings. They went into Account: that's where
+    the iPhone's own Settings and most apps keep them, it leaves the main
+    screen clean, and I rarely sign out, so one extra tap costs little. The
+    "are you sure?" boxes are the same as before.
+  - **Change password** now opens from Account, and its back button says
+    "‹ Account" (Escape goes there too). Coming back puts the keyboard
+    focus on the Change password row; coming back from Account puts it on
+    the Account row.
+  - No server or database change.
+  - **Tested:** my computer tests passed: the four rows in the new order
+    with my email under Account, the Account screen, Change password's
+    "‹ Account" button and Escape both going back to Account, and Sign out
+    (Cancel stays on Account; confirming goes to the sign-in page). Type
+    check, lint and the production build pass.
+    (src/components/account-settings.tsx, settings-menu.tsx,
+    change-password.tsx)

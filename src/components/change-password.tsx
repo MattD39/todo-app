@@ -45,7 +45,7 @@ export function ChangePasswordScreen({
             onClick={onBack}
             className="justify-self-start py-1.5 pr-3 font-bold text-accent"
           >
-            ‹ Settings
+            ‹ Account
           </button>
           <h2 id="settings-title" className="font-display text-[1.2rem] font-bold">
             Change password

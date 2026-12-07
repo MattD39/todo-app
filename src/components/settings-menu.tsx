@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useFormStatus } from "react-dom";
-import { signOut, signOutEverywhere } from "@/app/login/actions";
+import { useRef, useState, useTransition } from "react";
+import { signOutEverywhere } from "@/app/login/actions";
+import { AccountRow, AccountScreen } from "./account-settings";
 import { clearSavedChat } from "./chat-store";
 import { ConfirmDialog } from "./confirm-dialog";
 import { RecentlyDeletedRow, RecentlyDeletedScreen, useRecentlyDeleted, type ConfirmRequest } from "./recently-deleted";
@@ -23,9 +23,9 @@ import { startSettingsLoad } from "./settings-load";
 import type { SettingsLoad } from "@/app/settings-actions";
 
 // The gear button in each screen's header, and the settings sheet it opens.
-// The sheet holds a row each for Notifications, Categories and Recently
-// deleted (each opens its own screen in the sheet), and last your account
-// (Change password, Sign out, Sign out of all devices).
+// The sheet holds a row each for Account, Notifications, Categories and
+// Recently deleted; each opens its own screen in the sheet. Change password
+// opens from the Account screen, and goes back to it.
 export function SettingsButton({ email }: { email: string }) {
   // While the sheet is open: everything it shows, loading in one request
   // that starts with the tap (settings-load.ts). null = closed.
@@ -67,12 +67,15 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
   // loaded when Settings opens, so the row can say "On" or "Off".
   const device = useThisDevice(load);
   const notificationChoices = useNotificationChoices(load);
-  // Which screen the sheet shows: Settings, Notifications, Categories,
-  // Recently deleted or Change password. `cameBackFrom`: returned from one,
-  // so focus goes back to its row.
-  const [view, setView] = useState<"settings" | "notifications" | "bin" | "categories" | "password">("settings");
-  const [cameBackFrom, setCameBackFrom] = useState<"notifications" | "bin" | "categories" | "password" | null>(null);
-  const passwordRowRef = useRef<HTMLButtonElement>(null);
+  // Which screen the sheet shows: Settings, Account, Notifications,
+  // Categories, Recently deleted, or Change password (inside Account).
+  // `cameBackFrom`: returned from one, so focus goes back to its row.
+  const [view, setView] = useState<"settings" | "account" | "notifications" | "bin" | "categories" | "password">(
+    "settings",
+  );
+  const [cameBackFrom, setCameBackFrom] = useState<
+    "account" | "notifications" | "bin" | "categories" | "password" | null
+  >(null);
   const backdropClose = useBackdropClose(onClose);
   // Swipe down to close (iPhone), on any screen. On every screen the header
   // stays put and only the part below it scrolls.
@@ -81,6 +84,7 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
   const binScrollRef = useRef<HTMLDivElement>(null);
   const categoriesScrollRef = useRef<HTMLDivElement>(null);
   const passwordScrollRef = useRef<HTMLDivElement>(null);
+  const accountScrollRef = useRef<HTMLDivElement>(null);
   const notificationsScrollRef = useRef<HTMLDivElement>(null);
   useSwipeToClose(
     panelRef,
@@ -92,7 +96,9 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
         ? categoriesScrollRef
         : view === "password"
           ? passwordScrollRef
-          : settingsScrollRef,
+          : view === "account"
+            ? accountScrollRef
+            : settingsScrollRef,
     onClose,
     view,
   );
@@ -110,16 +116,21 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
     categories.stopRenaming();
     setView("categories");
   }
+  function openAccount() {
+    setCameBackFrom(null);
+    setView("account");
+  }
   function backToSettings() {
     setCameBackFrom(view === "settings" ? null : view);
     setView("settings");
   }
+  // Change password's way back: to Account, with focus on its row.
+  function backToAccount() {
+    setCameBackFrom("password");
+    setView("account");
+  }
 
   useModalDialog(dialogRef);
-  // Back from Change password: focus its row again (like Categories does).
-  useEffect(() => {
-    if (view === "settings" && cameBackFrom === "password") passwordRowRef.current?.focus();
-  }, [view, cameBackFrom]);
 
   return (
     <>
@@ -130,15 +141,18 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
           if (reopened(e)) return;
           onClose();
         }}
-        // Escape on Notifications, Recently deleted, Categories or Change
-        // password goes back to Settings first.
+        // Escape on Account, Notifications, Recently deleted or Categories
+        // goes back to Settings first; on Change password, back to Account.
         onCancel={(e) => {
           // Escape with a time wheel open only closes the wheel.
           if (isTimeWheelOpen()) {
             e.preventDefault();
             return;
           }
-          if (view !== "settings") {
+          if (view === "password") {
+            e.preventDefault();
+            backToAccount();
+          } else if (view !== "settings") {
             e.preventDefault();
             backToSettings();
           }
@@ -189,7 +203,30 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
             ref={panelRef}
             className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
           >
-            <ChangePasswordScreen email={email} onBack={backToSettings} onClose={onClose} scrollRef={passwordScrollRef} />
+            <ChangePasswordScreen email={email} onBack={backToAccount} onClose={onClose} scrollRef={passwordScrollRef} />
+          </div>
+        ) : view === "account" ? (
+          // Same shape again.
+          <div
+            ref={panelRef}
+            className="absolute inset-x-0 bottom-0 mx-auto flex h-[92%] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[18px] bg-bg text-ink"
+          >
+            <AccountScreen
+              email={email}
+              onBack={backToSettings}
+              onClose={onClose}
+              onChangePassword={() => setView("password")}
+              focusPasswordRow={cameBackFrom === "password"}
+              scrollRef={accountScrollRef}
+              signOutForm={signOutForm}
+              onSignOut={() => setConfirming("this")}
+              onSignOutAll={() => {
+                setSignOutAllError(null);
+                setConfirming("all");
+              }}
+              signingOutAll={signingOutAll}
+              signOutAllError={signOutAllError}
+            />
           </div>
         ) : (
           // As tall as its contents (up to 92% of the screen). The header
@@ -218,60 +255,14 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
               ref={settingsScrollRef}
               className="min-h-0 overflow-y-auto overscroll-contain px-[max(1rem,env(safe-area-inset-left,0px))] pt-1.5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]"
             >
+              <AccountRow email={email} onOpen={openAccount} focusOnMount={cameBackFrom === "account"} />
               <NotificationsRow
                 device={device}
                 onOpen={openNotifications}
                 focusOnMount={cameBackFrom === "notifications"}
               />
-
               <CategoriesRow categories={categories} onOpen={openCategories} focusOnMount={cameBackFrom === "categories"} />
               <RecentlyDeletedRow bin={bin} onOpen={openBin} focusOnMount={cameBackFrom === "bin"} />
-
-              {/* Account last (step 3d): signing out is rarely needed, so it sits
-                  below the everyday settings. */}
-              <section aria-labelledby="account-heading" className="mt-3.5 rounded-[14px] border border-line bg-surface p-4">
-                <h3
-                  id="account-heading"
-                  className="font-mono text-[0.74rem] font-medium tracking-[0.08em] text-muted uppercase"
-                >
-                  Account
-                </h3>
-                <p className="mt-1.5 text-[0.95rem]">
-                  Signed in as <b className="[overflow-wrap:anywhere]">{email}</b>
-                </p>
-                <button
-                  ref={passwordRowRef}
-                  type="button"
-                  onClick={() => setView("password")}
-                  className="mt-3.5 flex w-full items-center gap-2 rounded-xl border border-line bg-bg p-3 text-left font-bold"
-                >
-                  <span className="flex-1">Change password</span>
-                  <span aria-hidden className="text-[1.2rem] leading-none text-muted">
-                    ›
-                  </span>
-                </button>
-                {/* The same sign-out form as before; the button asks "are you sure?"
-                  first, and a yes submits it. The server then sends you to /login. */}
-                <form ref={signOutForm} action={signOut}>
-                  <SignOutButton onClick={() => setConfirming("this")} />
-                </form>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSignOutAllError(null);
-                    setConfirming("all");
-                  }}
-                  disabled={signingOutAll}
-                  className="mt-2.5 w-full rounded-xl border border-line bg-bg p-3 font-bold text-high disabled:opacity-50"
-                >
-                  {signingOutAll ? "Signing out everywhere…" : "Sign out of all devices"}
-                </button>
-                {signOutAllError && (
-                  <p role="alert" className="mt-2 text-[0.9rem] text-high">
-                    {signOutAllError}
-                  </p>
-                )}
-              </section>
             </div>
           </div>
         )}
@@ -330,21 +321,6 @@ function SettingsSheet({ email, load, onClose }: { email: string; load: Promise<
         </ConfirmDialog>
       )}
     </>
-  );
-}
-
-// Inside the form so it can tell when the form is busy sending.
-function SignOutButton({ onClick }: { onClick: () => void }) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={pending}
-      className="mt-3.5 w-full rounded-xl border border-line bg-bg p-3 font-bold text-high disabled:opacity-50"
-    >
-      {pending ? "Signing out…" : "Sign out"}
-    </button>
   );
 }
 
